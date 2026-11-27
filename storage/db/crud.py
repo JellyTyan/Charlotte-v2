@@ -804,7 +804,7 @@ async def purge_departed(session: AsyncSession) -> tuple[int, int]:
     """Delete users blocked and chats left more than BLOCKED_PURGE_DAYS ago (protected users stay)."""
     cutoff = func.now() - datetime.timedelta(days=BLOCKED_PURGE_DAYS)
     gone_users = (await session.execute(
-        delete(Users).where(Users.blocked_at < cutoff, ~_protected_user()).returning(Users.user_id)
+        delete(Users).where(Users.blocked_at < cutoff, ~_protected_user(), Users.is_banned.is_not(True)).returning(Users.user_id)
     )).scalars().all()
     gone_chats = (await session.execute(
         delete(Chats).where(Chats.left_at < cutoff).returning(Chats.chat_id)
