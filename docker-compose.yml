@@ -250,8 +250,6 @@ networks:
     driver: bridge
   egress-proxy:
     external: true
-  egress-proxy:
-    external: true
 
 volumes:
   redis-data:
