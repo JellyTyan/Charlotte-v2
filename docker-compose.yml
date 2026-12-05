@@ -19,9 +19,6 @@ services:
     read_only: false
     networks:
       - charlotte-net
-    extra_hosts:
-      # media-core живёт в сети хоста (IPv6 /56 для YouTube)
-      - "media-core:host-gateway"
     depends_on:
       redis:
         condition: service_started
@@ -58,22 +55,6 @@ services:
     restart: always
     logging: *default-logging
 
-  warp:
-    image: dublok/cloudflare-warp:latest
-    pull_policy: always
-    container_name: charlotte_warp
-    restart: always
-    cap_add:
-      - NET_ADMIN
-    environment:
-      - WARP_INSTANCES=1
-    ports:
-      - "127.0.0.1:1080:1080"   # для media-core (network_mode: host)
-    volumes:
-      - warp-data:/var/lib/cloudflare-warp
-    networks:
-      - charlotte-net
-
   lossless-core:
     image: ghcr.io/jellytyan/lossless-core:latest
     pull_policy: always
@@ -81,18 +62,25 @@ services:
     restart: always
     volumes:
       - ${STORAGE_HOST_PATH:-./storage}:/app/storage
+      - ./egress-gateway/secrets/lossless-token:/run/secrets/egress-token:ro
+      - ./egress-gateway/secrets/lossless-password:/run/secrets/egress-password:ro
     environment:
       - APPLEMUSIC_DEV_TOKEN=${APPLEMUSIC_DEV_TOKEN}
       - STORAGE_PATH=/app/storage
       - PORT=7856
       - BGUTIL_URL=${BGUTIL_URL}
-      - YOUTUBE_PROXY=socks5://warp:1080
-      - YOUTUBE_FALLBACK_PROXY=${YOUTUBE_FALLBACK_PROXY:-}
       - REDIS_ADDR=${REDIS_ADDR}
       - YOUTUBE_ENGINE=${YOUTUBE_ENGINE}
       - YOUTUBE_IMPERSONATE=${YOUTUBE_IMPERSONATE}
+      - EGRESS_GATEWAY_ENABLED=true
+      - EGRESS_GATEWAY_API_URL=http://gateway:8088
+      - EGRESS_GATEWAY_SOCKS_ADDR=gateway:1088
+      - EGRESS_GATEWAY_CLIENT_ID=lossless-core
+      - EGRESS_GATEWAY_TOKEN_FILE=/run/secrets/egress-token
+      - EGRESS_GATEWAY_PASSWORD_FILE=/run/secrets/egress-password
     networks:
       - charlotte-net
+      - egress-proxy
     deploy:
       resources:
         limits:
@@ -106,24 +94,27 @@ services:
     restart: always
     volumes:
       - ${STORAGE_HOST_PATH}:/app/storage
-    # Сеть хоста: YouTube ходит напрямую со случайных адресов IPv6 /56
-    # (туннель Route64). Redis, bgutil и WARP — через порты на 127.0.0.1.
-    network_mode: host
+      - ./egress-gateway/secrets/media-token:/run/secrets/egress-token:ro
+      - ./egress-gateway/secrets/media-password:/run/secrets/egress-password:ro
     environment:
       - PORT=${MEDIA_CORE_PORT:-9546}
       - TWITTER_AUTH_TOKEN=${AUTH_TOKEN}
       - TWITTER_CSRF_TOKEN=${CSRF_TOKEN}
-      - BGUTIL_URL=http://127.0.0.1:4416
+      - BGUTIL_URL=http://bgutil:4416
       - STORAGE_PATH=/app/storage
-      - PROXY=socks5://127.0.0.1:1080
-      - FALLBACK_PROXY=${YOUTUBE_FALLBACK_PROXY:-}
-      - REDIS_ADDR=127.0.0.1:6379
+      - REDIS_ADDR=redis:6379
       - PIXIV_REFRESH_TOKEN=${PIXIV_REFRESH_TOKEN}
       - YOUTUBE_ENGINE=${YOUTUBE_ENGINE}
       - YOUTUBE_IMPERSONATE=${YOUTUBE_IMPERSONATE}
-      - YOUTUBE_PROXY=direct
-      - YOUTUBE_SOURCE_ADDRESS=${YOUTUBE_SOURCE_ADDRESS:-}
-      - YOUTUBE_FALLBACK_PROXY=socks5://127.0.0.1:1080
+      - EGRESS_GATEWAY_ENABLED=true
+      - EGRESS_GATEWAY_API_URL=http://gateway:8088
+      - EGRESS_GATEWAY_SOCKS_ADDR=gateway:1088
+      - EGRESS_GATEWAY_CLIENT_ID=media-core
+      - EGRESS_GATEWAY_TOKEN_FILE=/run/secrets/egress-token
+      - EGRESS_GATEWAY_PASSWORD_FILE=/run/secrets/egress-password
+    networks:
+      - charlotte-net
+      - egress-proxy
     deploy:
       resources:
         limits:
@@ -257,6 +248,10 @@ services:
 networks:
   charlotte-net:
     driver: bridge
+  egress-proxy:
+    external: true
+  egress-proxy:
+    external: true
 
 volumes:
   redis-data:

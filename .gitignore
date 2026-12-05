@@ -172,3 +172,8 @@ tests
 # Аудиты (локальные)
 /audits
 CLAUDE.md
+
+egress-gateway/
+secrets/
+deployment.local/
+fleet.local.yaml

@@ -1,0 +1,142 @@
+# Providers must be configured explicitly; /readyz stays 503 until a provider is healthy.
+# POST /v1/sessions is lazy: pinned:false, egress_id:null. target_hint is advisory.
+# Enable clients only after provider readiness and local validation.
+# Replace bridge_ips with the approved host-side Docker bridge IP before G1.
+socks_listen: [127.0.0.1:1088, 172.17.0.1:1088]
+http_listen: [127.0.0.1:8088, 172.17.0.1:8088]
+bridge_ips: [172.17.0.1]
+admin_token: {file: /run/secrets/egress-admin-token}
+global:
+  max_sessions: 1000
+  max_retained_sessions: 4000
+  max_connections: 128
+  max_fds: 512
+  session_idle_ttl: 45m # covers the 30-minute Media Core job, including local processing
+  terminal_session_retention: 1h
+  handshake_timeout: 10s
+  idle_timeout: 30s
+  connection_timeout: 30m
+  drain_timeout: 15s
+  auth_attempts_per_minute: 5
+  max_auth_ip_entries: 10000
+home: {max_connections: 1, requests_per_hour: 4}
+dns:
+  profile: generic # DNS itself goes through registered providers, never home
+  servers: ["[2606:4700:4700::1111]:53", "1.1.1.1:53"]
+  timeout: 8s
+  cache_entries: 4096
+  max_ttl: 5m
+# Configured ipv6pool automatically denies its whole /56 as a DESTINATION.
+# Put additional owned networks in deny_cidrs.
+# No route/sysctl/host changes are made by the gateway.
+deny_cidrs: ["2001:db8:100::/56"]
+upstream_allowlist: ["127.0.0.1/32", "100.64.0.1/32"]
+# Fixed top-N eTLD+1 label allowlist, max20; other domains -> other.
+top_target_groups: [youtube.com, googlevideo.com, ytimg.com]
+clients:
+  - client_id: media-core
+    password_hash: {file: /run/secrets/media-password-hash}
+    bearer_token: {file: /run/secrets/media-token}
+    allowed_profiles: [youtube, generic, v4only, strict-v6]
+    default_profile: youtube
+    limits: &client_limits
+      max_sessions: 100
+      max_connections: 40
+      connections_per_second: 20
+      bytes_per_hour: 10737418240
+      max_session_duration: 1h
+      session_max_connections: 8
+      session_connections_per_second: 8
+      session_bytes_per_hour: 1073741824
+  - client_id: lossless-core
+    password_hash: {file: /run/secrets/lossless-password-hash}
+    bearer_token: {file: /run/secrets/lossless-token}
+    allowed_profiles: [youtube]
+    default_profile: youtube
+    limits: *client_limits
+profiles:
+  - name: youtube
+    tiers: [ipv6pool, wireguard, warp, socks5-home]
+    families: [v6, v4]
+    last_resort_home: true
+    target_class: youtube
+    connect_timeout: 3s
+    tier_timeouts: {ipv6pool: 2s, wireguard: 3s, warp: 3s, socks5-home: 3s}
+    cooldown: &cooldown {first: 30m, second: 2h, third: 6h, decay: 24h}
+  - name: generic
+    tiers: [ipv6pool, wireguard, warp]
+    families: [v6, v4]
+    last_resort_home: false
+    target_class: other
+    connect_timeout: 3s
+    cooldown: *cooldown
+    target_rules:
+      - suffix: ipv4-required.example.com
+        tier: warp
+        families: [v4]
+  - name: v4only
+    tiers: [warp]
+    families: [v4]
+    last_resort_home: false
+    target_class: other
+    connect_timeout: 3s
+    cooldown: *cooldown
+  - name: strict-v6
+    tiers: [ipv6pool]
+    families: [v6]
+    last_resort_home: false
+    target_class: other
+    connect_timeout: 3s
+    cooldown: *cooldown
+
+# No provider traffic until an operator explicitly enables providers after G1.
+providers: {}
+# Replace {} with the approved block, never copy placeholder addresses verbatim:
+#  ipv6pool:
+#    prefix: "2001:db8:100::/56" # documentation prefix, replace with routed /56
+#    disable_health: false # bound echo every 60s; true only in explicit one-shot spike config
+#  wireguard:
+#    - id: wg-eu
+#      address: "172.30.80.10:1080" # explicitly allow this IP in upstream_allowlist
+#      timeout: 3s
+#      families: [v4, v6] # use [v4] for IPv4-only peers
+#    - id: wg-us
+#      address: "172.30.80.11:1080"
+#      timeout: 3s
+#      families: [v4]
+#  warp:
+#    - id: warp-b
+#      address: "127.0.0.1:41081" # approved ytest wireproxy listener, not prod
+#      timeout: 3s
+#      # username/password optional, both references required if authentication used
+#      # username: {env: EGRESS_WARP_USER}
+#      # password: {file: /run/secrets/egress-warp-password}
+#  tunnel_health: # common probes for WARP and WireGuard; warp_health is the legacy alias
+#    ipv4_url: "https://1.1.1.1/cdn-cgi/trace"
+#    ipv6_url: "https://[2606:4700:4700::1111]/cdn-cgi/trace"
+#    timeout: 3s
+#  socks5_home: # only after separate approval for home usage
+#    id: home
+#    address: "100.64.0.1:1080"
+#    timeout: 3s
+#    username: {env: EGRESS_HOME_USER}
+#    password: {file: /run/secrets/egress-home-password}
+#    egress_v4: "203.0.113.10" # configured assertion, NOT a measured echo IP
+
+# Explicitly off; no Docker connection/list/inspect or lifecycle worker by default.
+lifecycle:
+  enabled: false
+  ytest_guard_dir: /run/egress-guard
+  ytest_guard_proc: /proc # container: approved read-only /host/proc mount
+  proxy_url: http://127.0.0.1:2375
+  proxy_token: {file: /run/secrets/egress-controller-token}
+  containers: {} # example after approval: {warp-b: ytest-warp-b}
+  max_restarts_per_hour: 3
+  stagger: 15s
+  operation_timeout: 30s
+  verify_timeout: 2m
+  rotation:
+    enabled: false
+    control_dir: /run/egress-control
+    drain_timeout: 1m
+    min_interval: 3m
