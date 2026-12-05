@@ -257,4 +257,3 @@ volumes:
   telegram-bot-api-data:
   loki-data:
   grafana-data:
-  warp-data:
