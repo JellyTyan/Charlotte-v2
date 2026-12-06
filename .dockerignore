@@ -46,3 +46,14 @@ PRIVACY_POLICY.md
 .agent
 _agents
 _agent
+
+.env.*
+!.env.example
+**/.DS_Store
+**/__pycache__
+secrets/
+egress-gateway/
+logs/
+backups/
+storage/temp/
+storage/cookies/

@@ -17,7 +17,8 @@ RUN uv export --frozen --no-dev --no-emit-project --extra bot -o requirements.tx
 # ── Stage 2: runtime ──────────────────────────────────────────────────────────
 FROM python:3.13-slim
 
-RUN useradd -m -u 1000 charlotte && \
+RUN groupadd -g 1000 charlotte && \
+    useradd -m -u 1000 -g 1000 charlotte && \
     mkdir -p /app/storage/temp /app/storage/cookies /app/logs && \
     chown -R charlotte:charlotte /app
 

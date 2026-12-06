@@ -12,7 +12,7 @@ services:
     user: "1000:1000"
     env_file: .env
     volumes:
-      - ./storage:/app/storage
+      - ${STORAGE_HOST_PATH:-./storage}:/app/storage
       - ./logs:/app/logs
     tmpfs:
       - /tmp:noexec,nosuid,nodev
@@ -68,8 +68,8 @@ services:
       - APPLEMUSIC_DEV_TOKEN=${APPLEMUSIC_DEV_TOKEN}
       - STORAGE_PATH=/app/storage
       - PORT=7856
-      - BGUTIL_URL=${BGUTIL_URL}
-      - REDIS_ADDR=${REDIS_ADDR}
+      - BGUTIL_URL=http://bgutil:4416
+      - REDIS_ADDR=redis:6379
       - YOUTUBE_ENGINE=${YOUTUBE_ENGINE}
       - YOUTUBE_IMPERSONATE=${YOUTUBE_IMPERSONATE}
       - EGRESS_GATEWAY_ENABLED=true
@@ -93,7 +93,7 @@ services:
     container_name: charlotte_media_core
     restart: always
     volumes:
-      - ${STORAGE_HOST_PATH}:/app/storage
+      - ${STORAGE_HOST_PATH:-./storage}:/app/storage
       - ./egress-gateway/secrets/media-token:/run/secrets/egress-token:ro
       - ./egress-gateway/secrets/media-password:/run/secrets/egress-password:ro
     environment:
@@ -121,22 +121,6 @@ services:
           cpus: '2'
     logging: *default-logging
 
-#
-#  turtle-core:
-#    image: ghcr.io/jellytyan/turtle-core:latest
-#    container_name: charlotte_turtle_core
-#    restart: always
-#    environment:
-#      - PORT=${TUTRLE_CORE_PORT}
-#    networks:
-#      - charlotte-net
-#    deploy:
-#      resources:
-#        limits:
-#          cpus: '0.5'
-#    shm_size: '256mb'
-#    logging: *default-logging
-
 
   telegram-bot-api:
     image: aiogram/telegram-bot-api:latest
@@ -151,7 +135,7 @@ services:
       TELEGRAM_LOCAL: ${TELEGRAM_LOCAL}
     volumes:
       - telegram-bot-api-data:/var/lib/telegram-bot-api
-      - ./storage:/app/storage
+      - ${STORAGE_HOST_PATH:-./storage}:/app/storage
     networks:
       - charlotte-net
     logging: *default-logging
