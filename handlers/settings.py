@@ -649,12 +649,35 @@ async def settings_lang_menu(callback: CallbackQuery, i18n: TranslatorRunner, db
     current_lang = settings.profile.language
 
     lang_buttons = [
-        ("en", "English 🇺🇲"), ("ru", "Русский 🇷🇺"),
-        ("uk", "Українська 🇺🇦"), ("be", "Беларуская 🇧🇾"),
-        ("cs", "Čeština 🇨🇿"), ("pl", "Polski 🇵🇱"),
-        ("de", "Deutsch 🇩🇪"), ("es", "Español 🇪🇸"),
+        ("en", "English 🇺🇲"),
+        ("uk", "Українська 🇺🇦"),
+        ("be", "Беларуская 🇧🇾"),
+        ("ru", "Русский 🇷🇺"),
+        ("pl", "Polski 🇵🇱"),
+        ("cs", "Čeština 🇨🇿"),
+        ("de", "Deutsch 🇩🇪"),
+        ("fr", "Français 🇫🇷"),
+        ("es", "Español 🇪🇸"),
+        ("it", "Italiano 🇮🇹"),
+        ("pt", "Português 🇵🇹"),
+        ("tr", "Türkçe 🇹🇷"),
+        ("vi", "Tiếng Việt 🇻🇳"),
+        ("id", "Bahasa Indonesia 🇮🇩"),
         ("fa", "فارسی 🇮🇷"),
+        ("zh-CN", "中文 (简体) 🇨🇳"),
+        ("ja", "日本語 🇯🇵"),
+        ("ko", "한국어 🇰🇷"),
+        ("hi", "हिन्दी 🇮🇳"),
     ]
+
+    # LANGUAGES = [
+    #     {"code": "id", "name": "Bahasa Indonesia", "flag": "🇮🇩"},
+    #     {"code": "fa", "name": "فارسی", "flag": "🇮🇷"},
+    #     {"code": "zh-CN", "name": "中文 (简体)", "flag": "🇨🇳"},
+    #     {"code": "ja", "name": "日本語", "flag": "🇯🇵"},
+    #     {"code": "ko", "name": "한국어", "flag": "🇰🇷"},
+    #     {"code": "hi", "name": "हिन्दी", "flag": "🇮🇳"},
+    # ]
 
     buttons = []
     for code, label in lang_buttons:
