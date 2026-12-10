@@ -1,0 +1,161 @@
+settings-welcome = Hai! Di sini kamu bisa mengatur semuanya sesukamu.
+settings-back = 🔙 Kembali
+settings-title = Pengaturan
+settings-no-permission = Ups, kamu nggak punya izin untuk mengubah pengaturan ini.
+settings-saved = Pengaturannya sudah kuperbarui! ✨
+settings-no-allowed-groups = Pengaturan ini nggak tersedia di grup, maaf ya.
+settings-no-allowed-dm = Pengaturan ini nggak bisa diubah di chat pribadi.
+
+btn-language = Bahasa
+btn-title-language = Deskripsi
+btn-blocked-services = Blokir layanan
+
+btn-send-raw = { $is_enabled ->
+    [true] 🟢 Sebagai file
+    *[false] ⚪ Sebagai file
+}
+btn-send-music-covers = { $is_enabled ->
+    [true] 🟢 Sampul
+    *[false] ⚪ Sampul
+}
+btn-send-reactions = { $is_enabled ->
+    [true] 🟢 Reaksi
+    *[false] ⚪ Reaksi
+}
+btn-negativity = { $is_enabled ->
+    [true] 🟢 Reaksi pedas
+    *[false] ⚪ Reaksi pedas
+}
+btn-auto-translate = { $is_enabled ->
+    [true] 🟢 Terjemahan otomatis
+    *[false] ⚪ Terjemahan otomatis
+}
+btn-auto-caption = { $is_enabled ->
+    [true] 🟢 Deskripsi
+    *[false] ⚪ Deskripsi
+}
+btn-notifications = { $is_enabled ->
+    [true] 🟢 Notifikasi
+    *[false] ⚪ Notifikasi
+}
+btn-allow-playlists = { $is_enabled ->
+    [true] 🟢 Playlist
+    *[false] ⚪ Playlist
+}
+btn-allow-nsfw = { $is_enabled ->
+    [true] 🟢 NSFW
+    *[false] ⚪ NSFW
+}
+
+desc-send-raw = Aku akan mengirim media sebagai file supaya kualitasnya lebih baik.
+desc-send-music-covers = Aku akan menyertakan sampul di setiap lagu.
+desc-send-reactions = Aku akan memberi reaksi emoji supaya kamu bisa melihat prosesnya.
+desc-negativity-mode = Aku akan memakai emoji yang sedikit lebih pedas saat bereaksi.
+desc-send-notifications = Matikan kalau kamu ingin menerima media tanpa bunyi notifikasi.
+desc-auto-caption = Aku akan memeriksa dan menambahkan deskripsi media sendiri.
+desc-auto-translate-titles = Aku akan menerjemahkan deskripsi video ke bahasamu.
+desc-allow-playlists = Aku akan mengunduh seluruh playlist, hati-hati dengan ini ya.
+desc-allow-nsfw = Izinkan konten NSFW di chat ini.
+desc-lossless-mode = Aku akan mencoba mencari versi Hi-Res lagunya. Nggak janji berhasil, ya.
+
+setting-status-changed = { $is_enabled ->
+    [true] *{ $setting_name }* sudah kuaktifkan!
+    *[false] *{ $setting_name }* sudah kumatikan.
+}
+
+pick-language = Pilih bahasa 🌍
+pick-title-language = Pilih bahasa deskripsi
+language-changed = Sekarang aku berbicara dalam *{ $language }*!
+language-updated = Bahasanya sudah kuubah.
+title-language-changed = Mulai sekarang deskripsinya dalam *{ $language }*.
+title-language-updated = Bahasa deskripsi sudah kuubah.
+setting-updated = Sudah selesai, sudah kuperbarui.
+invalid-setting = Hmm, aku nggak mengenal pengaturan ini.
+error-updating = Aku nggak berhasil memperbaruinya, maaf ya. Coba lagi?
+enabled = aktif
+disabled = nonaktif
+enable = Aktifkan
+disable = Nonaktifkan
+back = Kembali
+service-status-changed = Layanan { $service } sekarang { $status }.
+blocked = diblokir
+unblocked = tidak diblokir
+settings-not-found = Aku nggak menemukan pengaturan ini.
+no-permission-service = Kamu nggak boleh mengubah pengaturan ini.
+error-service-status = Aku nggak berhasil memperbarui status layanan, maaf ya.
+current-status = Status sekarang: { $status }
+
+btn-configure-services = ⚙️ Pengaturan layanan
+settings-select-service = Pilih layanan yang mau diatur:
+settings-service-title = **Pengaturan { $name }**
+btn-lossless = { $is_enabled ->
+    [true] 🟢 LOSSLESS
+    *[false] ⚪ LOSSLESS
+}
+btn-service-enabled = { $is_enabled ->
+    [true] 🟢 Layanan
+    *[false] ⚪ Layanan
+}
+
+btn-news-spam = { $is_enabled ->
+    [true] 🟢 Kabar terbaru
+    *[false] ⚪ Kabar terbaru
+}
+desc-news-spam = Izinkan aku mengirim kabar dan pembaruan untukmu.
+
+btn-bot-sign = { $is_enabled ->
+    [true] 🟢 Bot Ad 🧡
+    *[false] ⚪ Bot Ad 🧡
+}
+desc-bot-sign = Tambahkan tanda tangan “Charlotte 🧡” ke media. Bisa dimatikan secara gratis.
+
+btn-detect-links-anywhere = { $is_enabled ->
+    [true] 🟢 Link dalam teks
+    *[false] ⚪ Link dalam teks
+}
+desc-detect-links-anywhere = Tanggapi link di dalam pesan. Kalau dimatikan, aku hanya akan membalas pesan berisi satu link tanpa teks lain.
+
+btn-simple-mode = { $is_enabled ->
+    [true] 🟢 Mode sederhana
+    *[false] ⚪ Mode sederhana
+}
+desc-simple =
+    Antarmuka YouTube sederhana:
+    Aktif — hanya dua tombol (Video atau Audio), unduh kualitas tertinggi hingga 100 MB (1 GB untuk Sponsor).
+    Nonaktif — pilih resolusi, potong video (untuk Sponsor).
+
+btn-youtube-ui-mode = Antarmuka YouTube
+yt-ui-mode-simple = Sederhana
+yt-ui-mode-balance = Seimbang
+yt-ui-mode-advanced = Lanjutan
+desc-youtube-ui-mode =
+    Pilih gaya antarmuka untuk mengunduh dari YouTube:
+
+    • Sederhana — 2 tombol (Video / Audio), unduh sekali ketuk.
+    • Seimbang — tombol kualitas terbaik sekali ketuk dan akses ke pengaturan lanjutan.
+    • Lanjutan — pilih kualitas apa saja, trek audio, dan potong video (Trim).
+
+btn-experimental = 🧪 Fitur baru
+desc-experimental-features =
+    Fitur eksperimental hanya bekerja di aplikasi resmi Telegram versi baru dan mungkin nggak stabil di versi lama atau aplikasi pihak ketiga.
+
+btn-ephemeral-messages = { $is_enabled ->
+    [true] 🟢 Pesan sementara
+    *[false] ⚪ Pesan sementara
+}
+desc-ephemeral-messages = Kirim pesan sistem di grup sebagai pesan sementara yang hanya terlihat olehmu. Kalau dimatikan, aku mengirim pesan biasa yang terhapus otomatis.
+
+btn-chat-banned-users = 🚫 Daftar blokir chat
+desc-chat-banned-users = Kelola pengguna yang diblokir di chat ini.
+cban-usage = Masukkan ID pengguna atau balas pesannya: <code>/cban &lt;user_id&gt;</code>
+cban-cannot-ban-self = Kamu nggak bisa memblokir diri sendiri.
+cban-cannot-ban-admin = Kamu nggak bisa memblokir admin chat.
+cban-cannot-ban-bot = Kamu nggak bisa memblokir bot.
+cban-success = Pengguna <code>{ $user_id }</code> diblokir di chat ini.
+cban-already-banned = Pengguna <code>{ $user_id }</code> sudah diblokir di chat ini sebelumnya.
+cunban-usage = Masukkan ID pengguna atau balas pesannya: <code>/cunban &lt;user_id&gt;</code>
+cunban-not-banned = Pengguna <code>{ $user_id }</code> nggak diblokir di chat ini.
+cunban-success = Blokir pengguna <code>{ $user_id }</code> di chat ini sudah dibuka.
+cbanlist-empty = Nggak ada pengguna yang diblokir di chat ini.
+cbanlist-title = <b>Daftar blokir chat:</b>
+btn-unban-user = ❌ Buka blokir { $user_id }

@@ -1,0 +1,216 @@
+msg-hello =
+    Hai, { $name }! Senang ketemu kamu 👋
+    Ketik _/help_ kalau ada yang belum jelas.
+    Mampir ke @charlottesbasement, di sana aku berbagi kabar dan hal-hal kecil.
+
+msg-help =
+    Ini yang bisa kulakukan:
+      /start — Menu utama
+      /help — Bantuan
+      /settings — Pengaturan
+      /saves — Perpustakaan mediaku
+      /copy — Salin media ke papan klip
+      /support — Dukung proyek
+      /cancel — Batalkan unduhan
+
+    <b>Platform yang didukung</b> <i>(ketuk untuk membuka)</i>:
+    <blockquote expandable>
+    <b>Musik:</b>
+      • Spotify
+      • Apple Music
+      • Deezer
+      • SoundCloud
+      • YouTube Music
+    <i>Aku akan mencari lagu, sampul, dan semua tagnya.</i>
+
+    <b>Video:</b>
+      • YouTube (video, Shorts, audio hingga 100 MB, ⭐ 1 GB untuk Sponsor)
+      • TikTok (video dan foto)
+      • Douyin (video dan foto)
+      • Instagram (Reels dan postingan)
+      • Twitter / X (video dan gambar)
+      • Reddit (semua media dalam postingan)
+      • BlueSky, Twitch, NicoVideo
+
+    <b>Seni:</b>
+      • Pixiv
+      • Pinterest
+    </blockquote>
+
+    🔍 <b>Mode inline (bisa dipakai di chat mana saja):</b>
+      • <code>@{ $bot_username } &lt;teks&gt;</code> — cari gambar dan meme (atau cukup <code>@{ $bot_username } </code> untuk yang terbaru)
+      • <code>@{ $bot_username } #music &lt;lagu&gt;</code> — cari musik
+      • <code>@{ $bot_username } #saved &lt;teks&gt;</code> — cari media tersimpan pribadi
+      • <code>@{ $bot_username } paste</code> — tempel media yang disalin (disimpan selama satu jam)
+    <i>Untuk menyimpan media dariku ke perpustakaan, balas dengan <code>/save &lt;nama&gt;</code>.</i>
+
+    Kirim saja link-nya, sisanya biar aku yang urus.
+
+processing = Sebentar, lagi kukerjakan... ⏳
+added-to-queue = Kamu sudah kumasukkan ke antrean, masih ada { $count } di depan.
+starting-download = Aku mulai mengunduh! 🚀
+invalid-callback = Ups, tombol ini sudah nggak berfungsi, maaf ya.
+url-expired = Link-nya sudah kedaluwarsa. Kirim yang baru, ya?
+setting-changed = Sudah! *{ $setting }* sekarang { $status }.
+premium-granted = Hore, kamu dapat premium gratis! Unduh sepuasnya 🎉
+
+
+# System & Payment
+service-disabled = Layanan ini sedang dinonaktifkan sementara, maaf ya. Coba lagi nanti.
+support-invoice-title = Donasi { $amount } ⭐
+support-invoice-desc = Dukung pengembangan Charlotte!
+support-success = Makasih banyak sudah mendukungku 🧡
+support-invalid-amount = Jumlahnya harus antara 1 dan 100.000 Bintang. Coba lagi:
+support-invalid-number = Masukkan angka antara 1 dan 100.000, ya:
+payment-invalid-data = Ups, data pembayarannya nggak benar.
+payment-invalid-format = Ups, format datanya nggak sesuai.
+payment-link-expired = Link-nya sudah kedaluwarsa. Coba lagi, ya.
+payment-success-download = Makasih sudah mendukungku! Aku mulai mengunduh...
+payment-error-refund = Aku nggak berhasil memproses permintaanmu, maaf ya. Dananya sudah kukembalikan...
+premium-expired = Premium Sponsor-mu sudah berakhir. Kamu bisa memperpanjangnya kapan saja 🌟
+bot-ad-disable-alert = Untuk mematikan iklan bot, kamu perlu status Sponsor yang aktif (100 Bintang).
+download-failed-refund = Aku nggak berhasil mengunduh, maaf ya. Dananya sudah kukembalikan.
+not-your-request = Ini bukan permintaanmu.
+action-cancelled = Dibatalkan.
+banned-global = Kamu diblokir di semua chat.
+banned-chat = Kamu diblokir di chat ini.
+too-many-requests = Terlalu banyak permintaan berturut-turut, tunggu sebentar ya.
+menu-not-yours = Menu ini bukan untukmu, maaf ya.
+general-error = Ups, ada yang nggak beres. Coba lagi nanti, ya?
+btn-close = ✕ Tutup
+
+# YouTube Trim
+yt-trim-sponsor-only = Potong video hanya tersedia untuk Sponsor.
+yt-trim-ask-range = Kirim rentang waktu yang mau dipotong, misalnya <code>1:20-2:45</code> atau <code>90-165</code>. Kalau butuh ketepatan milidetik, tambahkan setelah koma: <code>1:20,250-1:22,5</code>
+yt-trim-processing = Aku lagi memotong klipnya, tunggu sebentar ya...
+yt-trim-out-of-bounds = Rentang ini melebihi durasi video ({ $duration }). Mau coba lagi?
+yt-btn-full = 🎬 Video lengkap
+yt-btn-trim-locked = ★ Potong video
+yt-btn-cancel = Batal
+yt-ask-quality = Pilih kualitas:
+yt-btn-video = Unduh video
+yt-btn-audio = Unduh audio
+yt-btn-continue = Lanjut
+yt-btn-advanced = Pengaturan lanjutan
+yt-btn-trim = Potong video
+yt-btn-trim-active = ✓ Potong video
+yt-btn-back = Kembali
+yt-label-channel = Channel: { $uploader }
+yt-label-duration = Durasi: { $duration }
+
+btn-add-group = ➕ Tambahkan ke grup
+btn-my-settings = ⚙️ Pengaturanku
+already-downloading = Aku sudah mengunduh untukmu, tunggu sebentar ya 🐾
+
+
+# Errors
+error-invalid-url = Ups, ada yang nggak beres dengan link ini 🥺
+error-private-content = Maaf ya, konten ini privat jadi aku nggak bisa mengaksesnya.
+error-large-file = Besar sekali filenya... Aku belum bisa mengirim file sebesar ini, maaf ya 😔
+error-not-allowed = Maaf ya, fitur ini dimatikan di pengaturan chat ini.
+error-internal = Ups, ada yang rusak di sisiku... Mau coba lagi nanti?
+error-not-found = Aku sudah mencari ke mana-mana, tapi nggak menemukan apa pun dari link ini. Jangan-jangan sudah dihapus?
+error-region-restricted = Maaf ya, konten ini diblokir di wilayahku, jadi aku nggak bisa mengambilnya.
+error-age-restricted = Ini konten 18+ dan aku nggak bisa mengaksesnya, maaf ya 🙈
+error-download-canceled = Oke, unduhannya sudah kuhentikan.
+error-generic = Ups, ada yang nggak beres, maaf ya.
+error-not-supported = Aku belum bisa mengunduh dari link ini, maaf ya. Mungkin ini halaman web, bukan filenya?
+error-rate-limited = Layanannya memintaku menunggu sebentar. Mau coba lagi satu menit lagi?
+error-preview-only = Aku cuma berhasil mengunduh cuplikan 30 detik, bukan lagu lengkapnya, maaf ya.
+
+download-cancel = Aku batalkan! Sudah berhenti.
+download-no-found = Hmm, nggak ada yang bisa dibatalkan di sini.
+downloading-tracks = Aku sedang mengumpulkan lagu-lagunya...
+download-stats = Sudah selesai: { $success } berhasil diunduh, { $failed } gagal.
+all-tracks-success = Semua lagu berhasil diunduh, hore! 🎉
+total-tracks = Total lagu: { $count }
+release-date = Dirilis: { $date }
+year = Tahun: { $year }
+playlist-stopped = Unduhan playlist sudah kuhentikan.
+skipped-track = Aku melewati lagu: { $title }
+yt-btn-topich = TOPICH
+yt-sponsor-only = Fitur ini khusus Sponsor, maaf ya!
+
+# Sponsor & Support
+support-text =
+    Charlotte adalah proyek nirlaba yang berjalan berkat semangat. Aku membantu menyimpan dan mengunduh media tanpa iklan dan batasan.
+
+    Biaya server sekitar 12€ per bulan dan dibayar dari kantong sendiri. Bot ini akan selalu gratis dan terbuka untuk semua orang.
+
+    <b>Keuntungan menjadi Sponsor:</b>
+    • YouTube: video hingga 1 GB, bukan 100 MB
+    • YouTube: TOPICH, kualitas tertinggi dalam file asli
+    • YouTube: potong video sebelum dikirim
+    • Instagram dan TikTok dengan kualitas lebih baik
+    • Media NSFW dari Twitter, Reddit, dan Pixiv
+    • Hingga 1.000 media tersimpan, bukan 200
+
+    <b>Cara mengumpulkan Bintang:</b>
+    Semua Bintang yang kamu kirim masuk ke tabungan, bahkan 10 atau 50. Setiap 100 ⭐ memberi 30 hari status Sponsor. Kalau masih aktif, hari-harinya ditambahkan ke masa aktif sekarang. Berapa pun donasimu, namamu akan muncul di papan apresiasi.{ $status }
+
+    Setiap dukungan sangat berarti, makasih sudah menemaniku ⭐
+
+support-status-lifetime =
+    ⭐ <b>Statusmu:</b> Sponsor (selamanya)
+
+support-status-active =
+    ⭐ <b>Statusmu:</b> Sponsor (hingga { $date })
+    Tabungan: { $progress }/100 ⭐ menuju perpanjangan berikutnya
+
+support-status-progress =
+    Tabungan: { $progress }/100 ⭐ menuju status Sponsor
+
+support-btn-sponsor = ⭐ Sponsor 30 hari (100 ⭐)
+support-btn-coffee = ☕ Traktir kopi
+support-btn-stars = ⭐ Kirim Bintang
+support-btn-supporters = 🤍 Papan apresiasi
+support-btn-back = 🔙 Kembali
+
+support-wall-empty =
+    <b>Papan apresiasi</b>
+
+    Belum ada siapa-siapa di sini. Tapi kamu bisa jadi orang pertama yang mendukungku dan muncul di daftar ini ⭐
+
+support-wall-text =
+    <b>Papan apresiasi</b>
+
+    Makasih untuk semua yang membantuku terus bekerja dan berkembang:
+
+    { $supporters }
+
+    Dukungan kalian sangat berarti ⭐
+
+support-choose-stars = Pilih berapa Bintang yang mau kamu kirim untuk mendukungku:
+support-stars-ten = ⭐ 10 Bintang
+support-stars-fifty = ⭐ 50 Bintang
+support-stars-hundred = ⭐ 100 Bintang
+support-stars-custom = ✏️ Jumlah lain
+
+support-custom-prompt = Ketik jumlah Bintang yang mau kamu kirim (1 hingga 100.000):
+
+support-success-sponsor =
+    Makasih banyak untuk { $stars } ⭐!
+    Status Sponsor aktif selama { $days } hari (hingga { $date }). Namamu sudah ditambahkan ke papan apresiasi.
+
+support-success-tip =
+    Makasih banyak untuk { $stars } ⭐!
+    Dukunganmu sangat berarti. Tabungan: { $progress }/100 ⭐ menuju status Sponsor.
+
+# Report command
+report-reply-required = Balas pesanku yang bermasalah dengan perintah <code>/report</code>.
+report-not-bot-message = Perintah ini hanya berfungsi saat membalas pesanku 🐾
+report-success = Makasih sudah melapor! Sudah kusampaikan semuanya ke pengembang, nanti kami cek 🧡
+error-send-failed = Ups, Telegram menolak file ini, sepertinya rusak. Mau coba lagi?
+error-no-media-rights = Ups, aku nggak diizinkan mengirim media di sini. Minta admin memberiku izin, sementara itu aku bisa kirim lewat chat pribadi.
+btn-get-in-dm = 📩 Terima di chat pribadi
+dm-expired = Ups, aku sudah lupa apa yang ada di sini, sudah terlalu lama. Kirim link-nya lagi, ya?
+yt-trim-invalid-format = Aku nggak bisa membaca format ini. Masukkan AWAL-AKHIR, misalnya <code>1:30-2:45</code>, dan milidetik setelah koma: <code>1:30,250-2:45</code>. Mau coba lagi?
+
+# Task stage statuses (media-core /status: stage, reason); suffix -1..-3 = random variants
+status-queued-1 = Aku sedang mengantre, sebentar lagi giliran link-mu...
+status-retrying-1 = Percobaan pertama belum berhasil, aku coba lagi...
+status-retrying-access-denied-1 = Layanannya nggak mengizinkanku masuk. Aku mau mengadu dulu, sambil coba lagi...
+status-retrying-access-denied-2 = Aksesnya ditutup, aku cari jalan lain...
+status-retrying-rate-limited-1 = Layanannya memintaku menunggu, aku diam sebentar lalu coba lagi...
+status-downloading-1 = Aku sedang mengunduh, butuh sedikit waktu...
+status-processing-1 = Sudah kuunduh, tinggal merakit filenya...

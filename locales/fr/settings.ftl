@@ -1,0 +1,161 @@
+settings-welcome = Salut ! Ici, tu peux tout régler à ta façon.
+settings-back = 🔙 Retour
+settings-title = Paramètres
+settings-no-permission = Oups, tu n'as pas le droit de changer ces paramètres.
+settings-saved = J'ai mis à jour les paramètres ! ✨
+settings-no-allowed-groups = Ce réglage n'est pas disponible dans les groupes, désolée.
+settings-no-allowed-dm = Tu ne peux pas changer ce réglage en privé.
+
+btn-language = Langue
+btn-title-language = Descriptions
+btn-blocked-services = Services bloqués
+
+btn-send-raw = { $is_enabled ->
+    [true] 🟢 En fichier
+    *[false] ⚪ En fichier
+}
+btn-send-music-covers = { $is_enabled ->
+    [true] 🟢 Pochettes
+    *[false] ⚪ Pochettes
+}
+btn-send-reactions = { $is_enabled ->
+    [true] 🟢 Réactions
+    *[false] ⚪ Réactions
+}
+btn-negativity = { $is_enabled ->
+    [true] 🟢 Réactions piquantes
+    *[false] ⚪ Réactions piquantes
+}
+btn-auto-translate = { $is_enabled ->
+    [true] 🟢 Traduction auto
+    *[false] ⚪ Traduction auto
+}
+btn-auto-caption = { $is_enabled ->
+    [true] 🟢 Description
+    *[false] ⚪ Description
+}
+btn-notifications = { $is_enabled ->
+    [true] 🟢 Notifications
+    *[false] ⚪ Notifications
+}
+btn-allow-playlists = { $is_enabled ->
+    [true] 🟢 Playlists
+    *[false] ⚪ Playlists
+}
+btn-allow-nsfw = { $is_enabled ->
+    [true] 🟢 NSFW
+    *[false] ⚪ NSFW
+}
+
+desc-send-raw = J'enverrai les médias sous forme de fichiers, la qualité est meilleure.
+desc-send-music-covers = Je joindrai la pochette à chaque morceau.
+desc-send-reactions = Je réagirai avec des emojis pour que tu voies où j'en suis.
+desc-negativity-mode = J'utiliserai des emojis un peu plus piquants dans mes réactions.
+desc-send-notifications = Désactive ça si tu veux recevoir les médias sans son.
+desc-auto-caption = Je vérifierai et ajouterai moi-même une description aux médias.
+desc-auto-translate-titles = Je traduirai les descriptions des vidéos dans ta langue.
+desc-allow-playlists = Je téléchargerai des playlists entières, attention à ça.
+desc-allow-nsfw = Autorise le contenu NSFW dans ce chat.
+desc-lossless-mode = J'essaierai de trouver la version Hi-Res du morceau, sans garantie.
+
+setting-status-changed = { $is_enabled ->
+    [true] J'ai activé *{ $setting_name }* !
+    *[false] J'ai désactivé *{ $setting_name }*.
+}
+
+pick-language = Choisis ta langue 🌍
+pick-title-language = Choisis la langue des descriptions
+language-changed = Je parle maintenant en *{ $language }* !
+language-updated = J'ai changé la langue.
+title-language-changed = Les descriptions seront maintenant en *{ $language }*.
+title-language-updated = J'ai changé la langue des descriptions.
+setting-updated = C'est fait, j'ai mis à jour.
+invalid-setting = Hmm, je ne connais pas ce réglage.
+error-updating = Je n'ai pas réussi à mettre à jour, désolée. On réessaie ?
+enabled = activé
+disabled = désactivé
+enable = Activer
+disable = Désactiver
+back = Retour
+service-status-changed = Le service { $service } est maintenant { $status }.
+blocked = bloqué
+unblocked = débloqué
+settings-not-found = Je ne trouve pas ces paramètres.
+no-permission-service = Tu ne peux pas changer ces paramètres.
+error-service-status = Je n'ai pas réussi à changer le statut du service, désolée.
+current-status = Statut actuel : { $status }
+
+btn-configure-services = ⚙️ Réglages des services
+settings-select-service = Choisis le service à régler :
+settings-service-title = **Paramètres de { $name }**
+btn-lossless = { $is_enabled ->
+    [true] 🟢 LOSSLESS
+    *[false] ⚪ LOSSLESS
+}
+btn-service-enabled = { $is_enabled ->
+    [true] 🟢 Service
+    *[false] ⚪ Service
+}
+
+btn-news-spam = { $is_enabled ->
+    [true] 🟢 Actualités
+    *[false] ⚪ Actualités
+}
+desc-news-spam = Autorise-moi à t'envoyer des nouvelles et des mises à jour.
+
+btn-bot-sign = { $is_enabled ->
+    [true] 🟢 Bot Ad 🧡
+    *[false] ⚪ Bot Ad 🧡
+}
+desc-bot-sign = Ajouter la signature « Charlotte 🧡 » aux médias. Tu peux la désactiver gratuitement.
+
+btn-detect-links-anywhere = { $is_enabled ->
+    [true] 🟢 Liens dans le texte
+    *[false] ⚪ Liens dans le texte
+}
+desc-detect-links-anywhere = Réagir aux liens dans les messages. Si tu désactives ça, je répondrai seulement aux messages qui contiennent un lien et rien d'autre.
+
+btn-simple-mode = { $is_enabled ->
+    [true] 🟢 Mode simple
+    *[false] ⚪ Mode simple
+}
+desc-simple =
+    Interface YouTube simple :
+    Activé — seulement deux boutons (Vidéo ou Audio), téléchargement en qualité maximale jusqu'à 100 Mo (1 Go pour les sponsors).
+    Désactivé — choix de la résolution, découpage vidéo (pour les sponsors).
+
+btn-youtube-ui-mode = Interface YouTube
+yt-ui-mode-simple = Simple
+yt-ui-mode-balance = Équilibrée
+yt-ui-mode-advanced = Avancée
+desc-youtube-ui-mode =
+    Choisis le style d'interface pour télécharger depuis YouTube :
+
+    • Simple — 2 boutons (Vidéo / Audio), téléchargement en un clic.
+    • Équilibrée — boutons des meilleures qualités en un clic et accès aux réglages avancés.
+    • Avancée — choix de toutes les qualités, de la piste audio et du découpage vidéo (Trim).
+
+btn-experimental = 🧪 Nouvelles fonctions
+desc-experimental-features =
+    Les fonctions expérimentales marchent seulement dans les clients officiels récents de Telegram et peuvent mal fonctionner dans les anciens clients ou ceux de tiers.
+
+btn-ephemeral-messages = { $is_enabled ->
+    [true] 🟢 Messages éphémères
+    *[false] ⚪ Messages éphémères
+}
+desc-ephemeral-messages = Envoyer les messages de service dans les groupes sous forme de messages éphémères, visibles seulement par toi. Sinon, j'enverrai des messages ordinaires qui s'effacent automatiquement.
+
+btn-chat-banned-users = 🚫 Utilisateurs bloqués
+desc-chat-banned-users = Gérer les personnes bloquées dans ce chat.
+cban-usage = Indique l'ID de la personne ou réponds à son message : <code>/cban &lt;user_id&gt;</code>
+cban-cannot-ban-self = Tu ne peux pas te bloquer toi-même.
+cban-cannot-ban-admin = Tu ne peux pas bloquer un admin du chat.
+cban-cannot-ban-bot = Tu ne peux pas bloquer le bot.
+cban-success = La personne <code>{ $user_id }</code> est bloquée dans ce chat.
+cban-already-banned = La personne <code>{ $user_id }</code> est déjà bloquée dans ce chat.
+cunban-usage = Indique l'ID de la personne ou réponds à son message : <code>/cunban &lt;user_id&gt;</code>
+cunban-not-banned = La personne <code>{ $user_id }</code> n'est pas bloquée dans ce chat.
+cunban-success = La personne <code>{ $user_id }</code> est débloquée dans ce chat.
+cbanlist-empty = Personne n'est bloqué dans ce chat.
+cbanlist-title = <b>Personnes bloquées dans ce chat :</b>
+btn-unban-user = ❌ Débloquer { $user_id }

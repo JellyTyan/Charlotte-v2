@@ -1,0 +1,161 @@
+settings-welcome = こんにちは！ここで好きなように設定できるよ。
+settings-back = 🔙 戻る
+settings-title = 設定
+settings-no-permission = あれ、この設定を変える権限がないみたい。
+settings-saved = 設定を変えたよ！✨
+settings-no-allowed-groups = ごめん、この設定はグループでは使えないよ。
+settings-no-allowed-dm = この設定は個別チャットでは変えられないよ。
+
+btn-language = 言語
+btn-title-language = 説明文
+btn-blocked-services = サービスのブロック
+
+btn-send-raw = { $is_enabled ->
+    [true] 🟢 ファイルで送信
+    *[false] ⚪ ファイルで送信
+}
+btn-send-music-covers = { $is_enabled ->
+    [true] 🟢 ジャケット画像
+    *[false] ⚪ ジャケット画像
+}
+btn-send-reactions = { $is_enabled ->
+    [true] 🟢 リアクション
+    *[false] ⚪ リアクション
+}
+btn-negativity = { $is_enabled ->
+    [true] 🟢 辛口モード
+    *[false] ⚪ 辛口モード
+}
+btn-auto-translate = { $is_enabled ->
+    [true] 🟢 自動翻訳
+    *[false] ⚪ 自動翻訳
+}
+btn-auto-caption = { $is_enabled ->
+    [true] 🟢 説明文
+    *[false] ⚪ 説明文
+}
+btn-notifications = { $is_enabled ->
+    [true] 🟢 通知
+    *[false] ⚪ 通知
+}
+btn-allow-playlists = { $is_enabled ->
+    [true] 🟢 プレイリスト
+    *[false] ⚪ プレイリスト
+}
+btn-allow-nsfw = { $is_enabled ->
+    [true] 🟢 NSFW
+    *[false] ⚪ NSFW
+}
+
+desc-send-raw = メディアをファイルとして送るね。その方が画質や音質がいいよ。
+desc-send-music-covers = 曲ごとにジャケット画像をつけるね。
+desc-send-reactions = 進み具合がわかるように絵文字でリアクションするね。
+desc-negativity-mode = リアクションにちょっと辛口な絵文字を使うね。
+desc-send-notifications = 音を鳴らさずにメディアを受け取りたいならオフにしてね。
+desc-auto-caption = メディアを確認して、自分で説明文をつけるね。
+desc-auto-translate-titles = 動画の説明文を選んだ言語に翻訳するね。
+desc-allow-playlists = プレイリストを丸ごとダウンロードするよ。使いすぎには気をつけてね。
+desc-allow-nsfw = このチャットでNSFWコンテンツを許可するよ。
+desc-lossless-mode = 曲のハイレゾ版を探してみるね。見つかるとは限らないけど。
+
+setting-status-changed = { $is_enabled ->
+        [true] *{ $setting_name }* をオンにしたよ！
+        *[false] *{ $setting_name }* をオフにしたよ。
+}
+
+pick-language = 言語を選んでね 🌍
+pick-title-language = 説明文の言語を選んでね
+language-changed = これからは *{ $language }* で話すね！
+language-updated = 言語を変えたよ。
+title-language-changed = これから説明文は *{ $language }* で送るね。
+title-language-updated = 説明文の言語を変えたよ。
+setting-updated = 設定を変えたよ。
+invalid-setting = うーん、その設定は知らないな。
+error-updating = ごめん、設定を変えられなかったよ。もう一度試してみる？
+enabled = オン
+disabled = オフ
+enable = オンにする
+disable = オフにする
+back = 戻る
+service-status-changed = { $service } は { $status } になったよ。
+blocked = ブロック中
+unblocked = ブロック解除済み
+settings-not-found = その設定が見つからないよ。
+no-permission-service = この設定は変えられないよ。
+error-service-status = ごめん、サービスの状態を変えられなかったよ。
+current-status = 現在の状態：{ $status }
+
+btn-configure-services = ⚙️ サービス設定
+settings-select-service = 設定したいサービスを選んでね：
+settings-service-title = **{ $name } の設定**
+btn-lossless = { $is_enabled ->
+    [true] 🟢 LOSSLESS
+    *[false] ⚪ LOSSLESS
+}
+btn-service-enabled = { $is_enabled ->
+    [true] 🟢 サービス
+    *[false] ⚪ サービス
+}
+
+btn-news-spam = { $is_enabled ->
+    [true] 🟢 お知らせ
+    *[false] ⚪ お知らせ
+}
+desc-news-spam = ニュースや更新情報を送ってもいい？
+
+btn-bot-sign = { $is_enabled ->
+    [true] 🟢 Bot Ad 🧡
+    *[false] ⚪ Bot Ad 🧡
+}
+desc-bot-sign = メディアに「Charlotte 🧡」と署名するよ。無料でオフにできるよ。
+
+btn-detect-links-anywhere = { $is_enabled ->
+    [true] 🟢 文中のリンク
+    *[false] ⚪ 文中のリンク
+}
+desc-detect-links-anywhere = メッセージの中にあるリンクにも反応するよ。オフにすると、リンクだけが送られてきたときに返信するね。
+
+btn-simple-mode = { $is_enabled ->
+    [true] 🟢 シンプルモード
+    *[false] ⚪ シンプルモード
+}
+desc-simple =
+    YouTubeのシンプルな画面：
+    オン — 動画か音声の2ボタンだけ。100MBまで（スポンサーは1GBまで）の最高画質・音質でダウンロードするよ。
+    オフ — 解像度の選択と動画の切り抜き（スポンサー向け）ができるよ。
+
+btn-youtube-ui-mode = YouTubeの画面
+yt-ui-mode-simple = シンプル
+yt-ui-mode-balance = バランス
+yt-ui-mode-advanced = 詳細設定
+desc-youtube-ui-mode =
+    YouTubeからダウンロードするときの画面を選んでね：
+    
+    • シンプル — 動画／音声の2ボタンでワンタップダウンロード。
+    • バランス — おすすめの画質・音質でワンタップダウンロード、詳細設定も使えるよ。
+    • 詳細設定 — 画質、音声トラック、動画の切り抜き（Trim）を選べるよ。
+
+btn-experimental = 🧪 新機能
+desc-experimental-features =
+    実験中の機能は新しい公式Telegramアプリだけで使えるよ。古いアプリや非公式アプリではうまく動かないことがあるよ。
+
+btn-ephemeral-messages = { $is_enabled ->
+    [true] 🟢 一時メッセージ
+    *[false] ⚪ 一時メッセージ
+}
+desc-ephemeral-messages = グループで案内メッセージを自分だけに見える一時メッセージとして送るよ。オフにすると、自動で消える普通のメッセージを送るね。
+
+btn-chat-banned-users = 🚫 チャットのブロック一覧
+desc-chat-banned-users = このチャットでブロックした人を管理するよ。
+cban-usage = ユーザーIDを指定するか、その人のメッセージに <code>/cban &lt;user_id&gt;</code> と返信してね。
+cban-cannot-ban-self = 自分自身はブロックできないよ。
+cban-cannot-ban-admin = チャットの管理者はブロックできないよ。
+cban-cannot-ban-bot = ボットはブロックできないよ。
+cban-success = ユーザー <code>{ $user_id }</code> をこのチャットでブロックしたよ。
+cban-already-banned = ユーザー <code>{ $user_id }</code> はこのチャットですでにブロックされているよ。
+cunban-usage = ユーザーIDを指定するか、その人のメッセージに <code>/cunban &lt;user_id&gt;</code> と返信してね。
+cunban-not-banned = ユーザー <code>{ $user_id }</code> はこのチャットでブロックされていないよ。
+cunban-success = ユーザー <code>{ $user_id }</code> のこのチャットでのブロックを解除したよ。
+cbanlist-empty = このチャットにはブロックされている人はいないよ。
+cbanlist-title = <b>チャットのブロック一覧：</b>
+btn-unban-user = ❌ { $user_id } のブロックを解除
