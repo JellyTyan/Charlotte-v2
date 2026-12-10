@@ -1,7 +1,7 @@
 import datetime
 from datetime import timezone
 from typing import Any
-from sqlalchemy import BigInteger, Boolean, Date, Integer, String, DateTime, JSON, Text, Index, Computed, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, Date, Integer, String, DateTime, JSON, Text, Index, Computed, UniqueConstraint, ForeignKey, func, text
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.ext.asyncio import AsyncAttrs
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -97,6 +97,29 @@ class Payment(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.datetime.now(timezone.utc), nullable=False
     )
+
+
+class PremiumCompensationCampaign(Base):
+    __tablename__ = "premium_compensation_campaigns"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    admin_id: Mapped[int] = mapped_column(BigInteger)
+    mode: Mapped[str] = mapped_column(String(16))
+    note: Mapped[str] = mapped_column(Text)
+    recipient_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PremiumCompensationNotice(Base):
+    __tablename__ = "premium_compensation_notices"
+    __table_args__ = (Index("ix_premium_compensation_notices_queue", "available_at",
+                            postgresql_where=text("status IN ('pending', 'sending')")),)
+
+    campaign_id: Mapped[str] = mapped_column(String(32), ForeignKey("premium_compensation_campaigns.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    status: Mapped[str] = mapped_column(String(16), server_default="pending")
+    available_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    attempts: Mapped[int] = mapped_column(Integer, server_default="0")
 
 
 class MediaCache(Base):

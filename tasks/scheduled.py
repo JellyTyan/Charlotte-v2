@@ -9,6 +9,7 @@ from aiogram import Bot
 from sqlalchemy import delete
 
 from tasks.music_refresh import music_refresh_loop
+from tasks.premium_compensation import premium_compensation_loop
 from utils.url_cache import cleanup_expired as cleanup_expired_urls
 
 logger = logging.getLogger(__name__)
@@ -166,6 +167,7 @@ def start_scheduled_tasks(bot: Bot) -> list[asyncio.Task]:
     """Keep references so shutdown can cancel and join maintenance tasks."""
     tasks = [
         asyncio.create_task(retry_video_refunds(bot)),
+        asyncio.create_task(premium_compensation_loop(bot)),
         asyncio.create_task(cleanup_old_statistics()),
         asyncio.create_task(purge_departed_daily()),
         asyncio.create_task(cleanup_old_downloads()),

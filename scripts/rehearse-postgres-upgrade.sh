@@ -51,12 +51,13 @@ VALUES (101,'Тест музыки','fixture-file','audio',false,false,0,'2026-0
 INSERT INTO mediacache (cache_key,telegram_file_id,media_type,platform,data,created_at)
 VALUES ('yt:fixture','fixture-file','audio','youtube','{"title":"Тест","author":"Fixture"}','2026-01-01T00:00:00Z');
 SQL
-# Compare all application tables, including generated fields and JSON contents.
+# Compare all pre-upgrade application tables, including generated fields and JSON contents.
+# New compensation tables are checked separately for existence and emptiness below.
 snapshot() {
     sql "$1" -At <<'SQL'
 SET TIME ZONE 'UTC';
 SELECT format('SELECT %L, count(*), coalesce(md5(string_agg(to_jsonb(t)::text, E''\\n'' ORDER BY to_jsonb(t)::text COLLATE "C")), md5('''')) FROM %I.%I t;',tablename,schemaname,tablename)
-FROM pg_tables WHERE schemaname='public' AND tablename <> 'alembic_version' ORDER BY tablename COLLATE "C"
+FROM pg_tables WHERE schemaname='public' AND tablename NOT IN ('alembic_version','premium_compensation_campaigns','premium_compensation_notices') ORDER BY tablename COLLATE "C"
 \gexec
 SQL
 }
@@ -77,6 +78,7 @@ ALTER FUNCTION strict_word_similarity_op(text,text) COST 100;
 ALTER FUNCTION strict_word_similarity_commutator_op(text,text) COST 100;
 ALTER FUNCTION similarity(text,text) COST 100;
 DO $$ BEGIN
+ IF EXISTS (SELECT 1 FROM premium_compensation_campaigns) OR EXISTS (SELECT 1 FROM premium_compensation_notices) THEN RAISE EXCEPTION 'new compensation tables not empty'; END IF;
  IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname='pg_trgm') THEN RAISE EXCEPTION 'pg_trgm missing'; END IF;
  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='uq_payments_telegram_charge_id' AND contype='u') THEN RAISE EXCEPTION 'payment uniqueness missing'; END IF;
  IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname='ix_mediacache_doc_trgm') THEN RAISE EXCEPTION 'trigram index missing'; END IF;
