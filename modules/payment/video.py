@@ -45,7 +45,7 @@ async def video_successful_payment(message: Message, bot: Bot, db_session: Async
 
     logger.info(f"Successful video payment: {payment.total_amount} {payment.currency} from {message.from_user.id}")
 
-    await create_payment_log(
+    created = await create_payment_log(
         session=db_session,
         user_id=message.from_user.id,
         amount=payment.total_amount,
@@ -55,6 +55,8 @@ async def video_successful_payment(message: Message, bot: Bot, db_session: Async
         provider_payment_charge_id=payment.provider_payment_charge_id,
         status="pending",  # станет completed после доставки файла, иначе refunded
     )
+    if not created:
+        return
     # Фоновая задача открывает свою сессию: строка должна быть закоммичена до её старта
     await db_session.commit()
 

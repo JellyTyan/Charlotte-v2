@@ -428,7 +428,7 @@ async def create_payment_log(session: AsyncSession, user_id: int, amount: int, c
                             telegram_payment_charge_id: str, provider_payment_charge_id: str = None,
                             status: str = "completed"):
     from .models import Payment
-    payment = Payment(
+    stmt = insert(Payment).values(
         user_id=user_id,
         amount=amount,
         currency=currency,
@@ -437,8 +437,11 @@ async def create_payment_log(session: AsyncSession, user_id: int, amount: int, c
         provider_payment_charge_id=provider_payment_charge_id,
         status=status,
     )
-    session.add(payment)
-    return payment
+    stmt = stmt.on_conflict_do_nothing(
+        index_elements=[Payment.telegram_payment_charge_id]
+    ).returning(Payment.id)
+    result = await session.execute(stmt)
+    return result.scalar_one_or_none() is not None
 
 
 async def update_payment_status(session: AsyncSession, telegram_payment_charge_id: str, status: str):

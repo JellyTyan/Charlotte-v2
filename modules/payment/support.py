@@ -170,7 +170,7 @@ async def support_successful_payment(message: Message, db_session: AsyncSession,
 
     logger.info(f"Successful support payment: {payment.total_amount} {payment.currency} from {message.from_user.id}")
 
-    await create_payment_log(
+    created = await create_payment_log(
         session=db_session,
         user_id=message.from_user.id,
         amount=payment.total_amount,
@@ -179,6 +179,9 @@ async def support_successful_payment(message: Message, db_session: AsyncSession,
         telegram_payment_charge_id=payment.telegram_payment_charge_id,
         provider_payment_charge_id=payment.provider_payment_charge_id
     )
+
+    if not created:
+        return
 
     stars = payment.total_amount
     earned_months, progress, new_end = await add_donation_stars(
@@ -205,6 +208,8 @@ async def support_successful_payment(message: Message, db_session: AsyncSession,
     else:
         success_text = i18n.support.success.tip(stars=stars, progress=progress)
 
+    # Persist the payment and entitlement together before notifying Telegram.
+    await db_session.commit()
     await answer_with_effect(
         message,
         success_text,
