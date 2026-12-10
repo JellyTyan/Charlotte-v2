@@ -170,39 +170,40 @@ async def soundcloud_handler(
         success_count, failed_count = 0, 0
         skipped_cancelled = False
 
-        for track_meta in metadata["tracks"]:
-            if task_manager.is_cancelled(user_id):
-                await message.answer(i18n.get("playlist-stopped"))
-                skipped_cancelled = True
-                break
-
-            if not track_meta.get("artist") or not track_meta.get("title"):
-                failed_count += 1
-                continue
-
-            try:
-                await process_track(
-                    track_meta,
-                    message,
-                    db_session,
-                    http_client,
-                    track_meta.get("url", url),
-                    user_id,
-                )
-                success_count += 1
-            except BotError as e:
-                if e.code == ErrorCode.DOWNLOAD_CANCELLED:
+        async with task_manager.download_scope(user_id):
+            for track_meta in metadata["tracks"]:
+                if task_manager.is_cancelled(user_id):
                     await message.answer(i18n.get("playlist-stopped"))
                     skipped_cancelled = True
                     break
-                logger.warning(f"Skipping track '{track_meta.get('title')}'")
-                await log_download_event(
-                    db_session, user_id, Services.SOUNDCLOUD, "failed_download", error_code=e.code
-                )
-                await message.answer(
-                    i18n.get("skipped-track", title=track_meta.get("title"))
-                )
-                failed_count += 1
+
+                if not track_meta.get("artist") or not track_meta.get("title"):
+                    failed_count += 1
+                    continue
+
+                try:
+                    await process_track(
+                        track_meta,
+                        message,
+                        db_session,
+                        http_client,
+                        track_meta.get("url", url),
+                        user_id,
+                    )
+                    success_count += 1
+                except BotError as e:
+                    if e.code == ErrorCode.DOWNLOAD_CANCELLED:
+                        await message.answer(i18n.get("playlist-stopped"))
+                        skipped_cancelled = True
+                        break
+                    logger.warning(f"Skipping track '{track_meta.get('title')}'")
+                    await log_download_event(
+                        db_session, user_id, Services.SOUNDCLOUD, "failed_download", error_code=e.code
+                    )
+                    await message.answer(
+                        i18n.get("skipped-track", title=track_meta.get("title"))
+                    )
+                    failed_count += 1
 
         if not skipped_cancelled:
             if failed_count == 0:

@@ -21,6 +21,10 @@ class RateLimiter(BaseMiddleware):
         if not isinstance(event, Message) or not event.from_user:
             return await handler(event, data)
 
+        # Never discard a charged payment or prevent a user from cancelling a download.
+        if event.successful_payment or (event.text and event.text.strip() and event.text.split(maxsplit=1)[0].split("@", 1)[0] == "/cancel"):
+            return await handler(event, data)
+
         user_id = event.from_user.id
         if settings.ADMIN_ID and user_id == settings.ADMIN_ID:
             return await handler(event, data)
