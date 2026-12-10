@@ -34,7 +34,7 @@ used. This test is synthetic; it does not certify the actual production database
 
 Read PostgreSQL release notes, check extensions and available disk, take and
 restore-test a backup, stop writers, then set `POSTGRES_IMAGE=postgres:18.7-alpine`
-in .env (default is 18.7-alpine; do not deploy before confirming the existing major). Preserve the mount
+in .env (default is 18.7-alpine; confirm the existing major before deploying). Preserve the mount
 and project/volume name. Pull the pinned image and start postgres alone; inspect
 logs and verify the actual version, row counts, extension state and application
 queries. Run `docker compose run --rm migrations` before starting the bot.

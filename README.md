@@ -62,3 +62,9 @@ This repository is provided as-is for reference and learning purposes.
 ## License
 
 This project is licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later).
+
+## Deployment and development
+
+- [Development / production Compose environments](docs/environments.md)
+- [PostgreSQL backup, migration rehearsal and rollback](docs/postgres-upgrade.md)
+- [Monitoring migration](docs/monitoring-upgrade.md)

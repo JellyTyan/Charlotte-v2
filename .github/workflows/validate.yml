@@ -1,0 +1,45 @@
+name: Validate
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install uv==0.10.0
+      - run: uv sync --locked --extra bot
+      - run: uv pip check
+      - run: uv run --locked --extra bot python -m unittest discover -s tests -v
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cp .env.example .env
+          cp .env.dev.example .env.dev
+          mkdir -p egress-gateway/secrets
+          touch egress-gateway/secrets/{media-token,media-password,lossless-token,lossless-password}
+          docker compose version
+          python scripts/check-compose-config.py
+          docker run --rm -v "$PWD/alloy/config.alloy:/etc/alloy/config.alloy:ro" grafana/alloy:v1.22.0 validate /etc/alloy/config.alloy
+  postgres-upgrade:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - old: 'postgres:17.12-alpine'
+            new: 'postgres:18.7-alpine'
+          - old: 'postgres:18.7-alpine'
+            new: 'postgres:19.0-alpine'
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/rehearse-postgres-upgrade.sh '${{ matrix.old }}' '${{ matrix.new }}'
