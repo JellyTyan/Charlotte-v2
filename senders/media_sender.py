@@ -37,6 +37,7 @@ from models.media_cache import MediaCacheDTO, CacheMetadata, CacheItemMetadata
 from models.service_list import Services
 from utils.statistics_helper import log_download_event
 from core.config import Config
+from core.metrics import metrics
 
 logger = logging.getLogger(__name__)
 
@@ -484,6 +485,10 @@ class MediaSender:
 
             # 6. Отправка пользователю
             sent_all = []
+            delivery_started = time.monotonic()
+            delivery_outcome = "error"
+            service_enum = self._get_service_enum(service) if service else None
+            metric_service = service_enum.value if isinstance(service_enum, Services) else "other"
             try:
                 if media_items:
                     has_video = any(getattr(m, "type", None) == MediaType.VIDEO for m in media_items)
@@ -518,7 +523,19 @@ class MediaSender:
                         message=f"No media rights in chat: {e.message}",
                         service=self._get_service_enum(service) if service else None,
                     ) from e
+                delivery_outcome = "deferred_dm"
                 return
+            except asyncio.CancelledError:
+                delivery_outcome = "cancelled"
+                raise
+            else:
+                expected = len(media_items) + len(audio_items) + len(gif_items)
+                delivery_outcome = "delivered" if expected and len(sent_all) == expected else (
+                    "partial" if sent_all else "empty"
+                )
+            finally:
+                metrics.observe("charlotte_delivery_duration_seconds", time.monotonic() - delivery_started,
+                                service=metric_service, outcome=delivery_outcome)
 
             if on_delivered is not None:
                 expected = len(media_items) + len(audio_items) + len(gif_items)

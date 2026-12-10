@@ -11,6 +11,7 @@ services:
       MEDIA_CORE_URL: http://media-core:9546
       LOSSLESS_CORE_URL: http://lossless-core:7856
       MUSIC_REFRESH: 'false'
+      METRICS_ENABLED: 'false'
       CHARLOTTE_DEV_ENV: ${CHARLOTTE_DEV_ENV:?use --env-file .env.dev}
     volumes:
     - ./.dev/storage/temp:/app/storage/temp

@@ -2,6 +2,9 @@ services:
   charlotte:
     container_name: charlotte_bot
     env_file: .env
+    environment:
+      METRICS_ENABLED: 'true'
+      METRICS_PORT: '9108'
   redis:
     container_name: charlotte_redis
     ports:
@@ -142,6 +145,21 @@ services:
     depends_on:
     - loki
     logging: *id001
+  prometheus:
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.13.7}
+    restart: unless-stopped
+    command:
+    - --config.file=/etc/prometheus/prometheus.yml
+    - --storage.tsdb.path=/prometheus
+    - --storage.tsdb.retention.time=15d
+    - --storage.tsdb.retention.size=2GB
+    volumes:
+    - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    - prometheus-data:/prometheus
+    networks:
+    - charlotte-net
+    logging: *id001
   grafana:
     image: ${GRAFANA_IMAGE:-grafana/grafana:10.2.0}
     container_name: charlotte_grafana
@@ -158,6 +176,7 @@ services:
     - charlotte-net
     depends_on:
     - loki
+    - prometheus
 networks:
   egress-proxy:
     external: true
@@ -168,3 +187,4 @@ volumes:
   loki-data: {}
   grafana-data: {}
   alloy-data: {}
+  prometheus-data: {}

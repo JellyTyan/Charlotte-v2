@@ -1,0 +1,59 @@
+groups:
+  - name: charlotte
+    rules:
+      - alert: CharlotteMetricsUnavailable
+        expr: up{job="charlotte"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Charlotte metrics endpoint unavailable
+      - alert: CharlotteDownloadAdmissionSaturated
+        expr: charlotte_download_admitted >= charlotte_download_capacity
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Local download admission is saturated
+      - alert: CharlotteDatabaseProbeFailed
+        expr: charlotte_db_probe_up == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: Database or application schema probe failed
+      - alert: CharlotteRedisUnavailable
+        expr: charlotte_redis_up == 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: Redis client {{ $labels.database }} unavailable
+      - alert: CharlottePoolOverflowSustained
+        expr: charlotte_db_pool_connections{state="overflow"} > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: PostgreSQL pool using overflow connections
+      - alert: CharlotteRefundBacklog
+        expr: charlotte_payments_outstanding{status="refund_pending"} > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Refund backlog remains nonempty
+      - alert: CharlotteCoreTechnicalErrors
+        expr: sum by (backend) (increase(charlotte_core_operation_duration_seconds_count{outcome="E006"}[10m])) >= 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Repeated internal errors for {{ $labels.backend }} core operations
+      - alert: CharlotteTelegramFloodWait
+        expr: sum(increase(charlotte_telegram_request_duration_seconds_count{outcome="flood_wait"}[5m])) >= 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Repeated Telegram flood waits

@@ -72,30 +72,33 @@ class MetricsServer:
     async def _probe_db(self):
         from sqlalchemy import text
         key = ('charlotte_db_probe_up', ())
-        self.probes[key] = 0
+        ok = 0
         start = time.monotonic()
         try:
             async with asyncio.timeout(3):
                 async with self.engine.connect() as conn:
                     await conn.execute(text('SELECT 1'))
                     payments = (await conn.execute(text("SELECT status, count(*) FROM payments WHERE status IN ('pending','refund_pending') GROUP BY status"))).all()
+                    recent = (await conn.execute(text("SELECT status, count(*) FROM payments WHERE created_at >= now() - interval '24 hours' GROUP BY status"))).all()
                     notices = (await conn.execute(text("SELECT status, count(*) FROM premium_compensation_notices WHERE status IN ('pending','sending') GROUP BY status"))).all()
             for metric, rows, states in (
                 ('charlotte_payments_outstanding', payments, ('pending', 'refund_pending')),
+                ('charlotte_payments_created_last_24h', recent, ('pending', 'completed', 'refund_pending', 'refunded')),
                 ('charlotte_compensation_notices', notices, ('pending', 'sending')),
             ):
                 values = dict(rows)
                 for state in states:
                     self.probes[metric, (('status', state),)] = values.get(state, 0)
-            self.probes[key] = 1
+            ok = 1
             self.probes['charlotte_db_probe_last_success_timestamp_seconds', ()] = time.time()
         except Exception:
             # Never present stale queue lengths as current or invent zeroes.
             for item in tuple(self.probes):
-                if item[0] in ('charlotte_payments_outstanding', 'charlotte_compensation_notices'):
+                if item[0] in ('charlotte_payments_outstanding', 'charlotte_payments_created_last_24h', 'charlotte_compensation_notices'):
                     del self.probes[item]
             logger.debug('Metrics database probe failed', exc_info=True)
         finally:
+            self.probes[key] = ok
             metrics.observe('charlotte_db_probe_duration_seconds', time.monotonic() - start,
                             outcome='success' if self.probes[key] else 'error')
 
