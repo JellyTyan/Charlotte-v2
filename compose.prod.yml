@@ -117,7 +117,7 @@ services:
     restart: always
     logging: *id001
   loki:
-    image: grafana/loki:2.9.0
+    image: ${LOKI_IMAGE:-grafana/loki:2.9.0}
     container_name: charlotte_loki
     restart: unless-stopped
     command: -config.file=/etc/loki/local-config.yaml -query-scheduler.max-outstanding-requests-per-tenant=4096 -querier.max-outstanding-requests-per-tenant=4096
@@ -125,21 +125,25 @@ services:
     - loki-data:/loki
     networks:
     - charlotte-net
-  promtail:
-    image: grafana/promtail:2.9.0
-    container_name: charlotte_promtail
+  alloy:
+    image: ${ALLOY_IMAGE:-grafana/alloy:v1.22.0}
+    container_name: charlotte_alloy
     restart: unless-stopped
+    command:
+    - run
+    - --storage.path=/var/lib/alloy/data
+    - /etc/alloy/config.alloy
     volumes:
-    - /var/lib/docker/containers:/var/lib/docker/containers:ro
     - /var/run/docker.sock:/var/run/docker.sock:ro
-    - ./promtail-config.yml:/etc/promtail/config.yml:ro
-    command: -config.file=/etc/promtail/config.yml
+    - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+    - alloy-data:/var/lib/alloy/data
     networks:
     - charlotte-net
     depends_on:
     - loki
+    logging: *id001
   grafana:
-    image: grafana/grafana:10.2.0
+    image: ${GRAFANA_IMAGE:-grafana/grafana:10.2.0}
     container_name: charlotte_grafana
     restart: unless-stopped
     ports:
@@ -163,3 +167,4 @@ volumes:
   telegram-bot-api-data: {}
   loki-data: {}
   grafana-data: {}
+  alloy-data: {}
