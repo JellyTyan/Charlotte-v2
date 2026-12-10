@@ -42,6 +42,13 @@ def main():
     check(dev["volumes"]["postgres-data"]["name"] == "charlotte-dev_postgres-data", "Unexpected dev database volume")
     check(prod["volumes"]["postgres-data"]["name"] == "charlotte-prod-check_postgres-data", "Prod volume name changed")
     check("alloy" in prod["services"] and "promtail" not in prod["services"], "Invalid collector configuration")
+    check("prometheus" not in dev["services"], "Dev unexpectedly starts monitoring")
+    check(str(dev["services"]["charlotte"]["environment"]["METRICS_ENABLED"]).lower() == "false", "Dev metrics enabled")
+    check(str(prod["services"]["charlotte"]["environment"]["METRICS_ENABLED"]).lower() == "true", "Production metrics disabled")
+    check(str(prod["services"]["charlotte"]["environment"]["METRICS_PORT"]) == "9108", "Metrics port mismatch")
+    for service in ("prometheus", "charlotte"):
+        check(not prod["services"][service].get("ports"), f"{service} publishes ports")
+    check("prometheus-data" in prod["volumes"], "Prometheus data is not persisted")
     print("Resolved dev/prod Compose contract passed")
 
 

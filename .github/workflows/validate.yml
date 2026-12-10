@@ -40,6 +40,8 @@ jobs:
           docker compose version
           python scripts/check-compose-config.py
           docker run --rm -v "$PWD/alloy/config.alloy:/etc/alloy/config.alloy:ro" grafana/alloy:v1.22.0 validate /etc/alloy/config.alloy
+          docker run --rm --entrypoint /bin/promtool -v "$PWD/prometheus:/etc/prometheus:ro" prom/prometheus:v3.13.7 check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint /bin/promtool -v "$PWD/prometheus:/etc/prometheus:ro" prom/prometheus:v3.13.7 check rules /etc/prometheus/alerts.yml
   postgres-concurrency:
     runs-on: ubuntu-latest
     services:
