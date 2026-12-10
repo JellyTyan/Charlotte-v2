@@ -5,6 +5,7 @@ from aiogram.types import Message
 from redis.exceptions import RedisError
 
 from core.config import settings
+from core.metrics import metrics
 from storage.cache import redis_client as redis_module
 
 
@@ -46,6 +47,7 @@ class RateLimiter(BaseMiddleware):
 
         client = redis_module.redis_client
         if client is None:
+            metrics.inc("charlotte_rate_limit_total", outcome="redis_unavailable")
             logger.warning("Redis unavailable, skipping rate limit check")
             return await handler(event, data)
 
@@ -60,10 +62,12 @@ class RateLimiter(BaseMiddleware):
             else:
                 notify = False
         except RedisError:
+            metrics.inc("charlotte_rate_limit_total", outcome="redis_error")
             logger.warning("Redis rate limiter unavailable; using local download admission limits", exc_info=True)
             return await handler(event, data)
 
         if current_count > self.rate:
+            metrics.inc("charlotte_rate_limit_total", outcome="limited")
             if notify:
                 i18n = data.get("i18n")
                 msg = i18n.get("too-many-requests") if i18n else "Too many requests. Please wait."

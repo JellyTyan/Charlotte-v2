@@ -6,6 +6,8 @@ from typing import Any, Awaitable, Callable
 from aiogram import BaseMiddleware
 from aiogram.types import TelegramObject, Update
 
+from core.metrics import metrics
+
 logger = logging.getLogger(__name__)
 
 _MESSAGE_FIELDS = (
@@ -53,6 +55,7 @@ class StaleUpdatesMiddleware(BaseMiddleware):
                     date = date.replace(tzinfo=UTC)
 
                 if datetime.now(UTC) - date > self.max_age:
+                    metrics.inc("charlotte_stale_updates_total", kind=field)
                     logger.debug("Ignoring expired %s update %s", field, event.update_id)
                     return None
                 break

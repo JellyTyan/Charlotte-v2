@@ -5,11 +5,13 @@ import logging
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import wraps
 from typing import Any, Optional
 
 import httpx
 
 from core.config import settings
+from core.metrics import metrics, timed
 from models.errors import BotError, ErrorCode
 from models.service_list import Services
 from utils.progress import StatusMessage
@@ -270,6 +272,25 @@ async def cancel_core_task(client: httpx.AsyncClient, base_url: str, task_id: st
         logger.warning("Failed to cancel core task %s at %s", task_id, base_url, exc_info=True)
 
 
+def download_outcome(exc):
+    if isinstance(exc, asyncio.CancelledError):
+        return "cancelled"
+    if isinstance(exc, BotError):
+        return "cancelled" if exc.code == ErrorCode.DOWNLOAD_CANCELLED else exc.code.value
+    return "error"
+
+
+def observe_core(fn):
+    @wraps(fn)
+    async def wrapped(self, user_id, url, service, payload, http_client, base_url=None, result_prefix=None):
+        target = (base_url or settings.MEDIA_CORE_URL).rstrip("/")
+        backend = "lossless" if target == settings.LOSSLESS_CORE_URL.rstrip("/") else "media"
+        label = service.value if isinstance(service, Services) else "other"
+        with timed("charlotte_core_operation_duration_seconds", classify=download_outcome, backend=backend, service=label):
+            return await fn(self, user_id, url, service, payload, http_client, base_url, result_prefix)
+    return wrapped
+
+
 class DownloadQueueFull(BotError):
     """Local admission refusal; retrying another backend cannot resolve it."""
 
@@ -287,6 +308,9 @@ class TaskManager:
         self._max_scopes = max_active + max_pending
         self._max_per_user = max_per_user
         self._scope_count = 0
+        self._active_count = 0
+        self._waiting_count = 0
+        self._max_active = max_active
         self._user_locks: dict[int, tuple[asyncio.Semaphore, int]] = {}
         self._global_semaphore = asyncio.Semaphore(max_active)
         self._scopes: dict[int, set[DownloadScope]] = {}
@@ -301,7 +325,9 @@ class TaskManager:
             return
         # No await between checking capacity and registering the new scope.
         if self._scope_count >= self._max_scopes or len(self._scopes.get(user_id, ())) >= self._max_per_user:
+            metrics.inc("charlotte_download_rejected_total", reason="capacity" if self._scope_count >= self._max_scopes else "per_user")
             raise DownloadQueueFull(code=ErrorCode.RATE_LIMITED, message="Download queue is full. Try again later.", is_logged=False)
+        metrics.inc("charlotte_download_admitted_total")
         scope = DownloadScope(user_id)
         self._scope_count += 1
         scopes = self._scopes.setdefault(user_id, set())
@@ -358,6 +384,35 @@ class TaskManager:
             else:
                 self._user_locks[user_id] = (sem, count - 1)
 
+    def metrics_snapshot(self):
+        return {"admitted": self._scope_count, "active": self._active_count,
+                "waiting": self._waiting_count, "capacity": self._max_scopes,
+                "active_limit": self._max_active}
+
+    @asynccontextmanager
+    async def _download_slot(self, user_id, scope):
+        self._waiting_count += 1
+        waiting = True
+        try:
+            start = asyncio.get_running_loop().time()
+            async with self._user_lock(user_id, scope), self._slot(self._global_semaphore, scope):
+                metrics.observe("charlotte_download_queue_duration_seconds", asyncio.get_running_loop().time() - start, outcome="acquired")
+                self._waiting_count -= 1
+                waiting = False
+                self._active_count += 1
+                try:
+                    yield
+                finally:
+                    self._active_count -= 1
+        except BaseException as exc:
+            if waiting:
+                metrics.observe("charlotte_download_queue_duration_seconds", asyncio.get_running_loop().time() - start, outcome=download_outcome(exc))
+            raise
+        finally:
+            if waiting:
+                self._waiting_count -= 1
+
+    @observe_core
     async def run_media_download(
         self,
         user_id: int,
@@ -377,7 +432,7 @@ class TaskManager:
             result_prefix = "lossless:result:" if target_url == settings.LOSSLESS_CORE_URL.rstrip("/") else "media:result:"
 
         async with self.download_scope(user_id) as scope:
-            async with self._user_lock(user_id, scope), self._slot(self._global_semaphore, scope):
+            async with self._download_slot(user_id, scope):
                 # 1. Enqueue task
                 try:
                     res = await http_client.post(
@@ -449,7 +504,7 @@ class TaskManager:
         started = False
         try:
             async with self.download_scope(user_id) as scope:
-                async with self._user_lock(user_id, scope), self._slot(self._global_semaphore, scope):
+                async with self._download_slot(user_id, scope):
                     task = asyncio.create_task(coro)
                     started = True
                     cancelled = asyncio.create_task(scope.cancelled.wait())
@@ -470,6 +525,8 @@ class TaskManager:
         """Cancel the active and queued operations that exist at command time."""
         scopes = tuple(self._scopes.get(user_id, ()))
         for scope in scopes:
+            if not scope.cancelled.is_set():
+                metrics.inc("charlotte_download_cancel_requested_total")
             scope.cancelled.set()
         return bool(scopes)
 

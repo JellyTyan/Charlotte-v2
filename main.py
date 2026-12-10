@@ -9,6 +9,7 @@ from core.config import settings
 from core.error_handler import register_error_handler
 from core.loader import create_bot_and_dispatcher
 from core.logger import setup_logger
+from core.observability import MetricsServer, telegram_metrics
 from handlers import user_router, admin_router
 from middlewares.ban_check import BanCheckMiddleware
 from middlewares.button_owner import UserContextMiddleware, ButtonOwnerMiddleware
@@ -59,6 +60,9 @@ async def main():
     logger.info("🤖 Initializing Bot and Dispatcher...")
     bot, dp = create_bot_and_dispatcher(settings)
 
+    if settings.METRICS_ENABLED:
+        bot.session.middleware(telegram_metrics)
+
     bot_info = await bot.get_me()
     logger.info(f"✅ Bot initialized: @{bot_info.username} ({bot_info.first_name})")
 
@@ -107,6 +111,14 @@ async def main():
 
     dp.shutdown.register(on_shutdown)
     try:
+        if settings.METRICS_ENABLED:
+            from tasks.task_manager import task_manager
+            server = MetricsServer(task_manager, database_manager.engine)
+            try:
+                await server.start("0.0.0.0", settings.METRICS_PORT)  # noqa: S104 - internal Compose network, no published port
+                dp.workflow_data["metrics_server"] = server
+            except Exception:
+                logger.exception("Metrics endpoint unavailable; continuing without monitoring")
         logger.info("Setting default commands...")
         await set_default_commands(bot)
         # Preserve payments; the stale-update middleware discards old messages.
@@ -127,6 +139,12 @@ async def on_shutdown(dispatcher):
     data["_shutdown_done"] = True
     logger = data["logger"]
     await stop_scheduled_tasks(data.pop("scheduled_tasks", []))
+    metrics_server = data.pop("metrics_server", None)
+    if metrics_server is not None:
+        try:
+            await metrics_server.close()
+        except Exception:
+            logger.exception("Failed to stop metrics server")
     core_client = data.pop("http_client", None)
     if core_client is not None:
         try:
