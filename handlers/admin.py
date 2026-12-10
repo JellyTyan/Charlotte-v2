@@ -34,7 +34,7 @@ from storage.db.crud import (
     unban_user,
     list_of_banned_users,
     get_global_settings,
-    update_global_settings,
+    toggle_global_blocked_service,
     get_list_user_ids,
     get_news_subscribers_ids,
     get_all_chat_ids,
@@ -58,7 +58,7 @@ from utils.effects import send_message_with_effect, EFFECT_FIREWORKS
 from aiogram import Router
 from middlewares.admin_check import AdminMiddleware
 from middlewares.service_block import SERVICE_PATTERNS
-from storage.cache.redis_client import cache_delete, cache_get
+from storage.cache.redis_client import cache_get
 from tasks import membership_check
 from tasks.membership_check import LAST_KEY as LAST_CHECK_KEY
 
@@ -985,17 +985,8 @@ async def toggle_service(callback: CallbackQuery, db_session: AsyncSession):
         await callback.answer("Unknown service", show_alert=True)
         return
 
-    settings = await get_global_settings(db_session)
-    blocked_services = settings.get("blocked_services", [])
-    if service in blocked_services:
-        blocked_services.remove(service)
-    else:
-        blocked_services.append(service)
-
-    await update_global_settings(db_session, "blocked_services", blocked_services)
+    await toggle_global_blocked_service(db_session, service)
     await db_session.commit()
-    # update_global_settings drops the cache before commit; drop again so nobody re-caches the old value
-    await cache_delete("global_settings")
 
     text, kb = await render_blocked_services(db_session)
     await show(callback, text, kb)

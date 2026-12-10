@@ -270,6 +270,10 @@ async def cancel_core_task(client: httpx.AsyncClient, base_url: str, task_id: st
         logger.warning("Failed to cancel core task %s at %s", task_id, base_url, exc_info=True)
 
 
+class DownloadQueueFull(BotError):
+    """Local admission refusal; retrying another backend cannot resolve it."""
+
+
 @dataclass(eq=False)
 class DownloadScope:
     user_id: int
@@ -297,7 +301,7 @@ class TaskManager:
             return
         # No await between checking capacity and registering the new scope.
         if self._scope_count >= self._max_scopes or len(self._scopes.get(user_id, ())) >= self._max_per_user:
-            raise BotError(code=ErrorCode.RATE_LIMITED, message="Download queue is full. Try again later.", is_logged=False)
+            raise DownloadQueueFull(code=ErrorCode.RATE_LIMITED, message="Download queue is full. Try again later.", is_logged=False)
         scope = DownloadScope(user_id)
         self._scope_count += 1
         scopes = self._scopes.setdefault(user_id, set())

@@ -16,7 +16,7 @@ from models.media import MediaContent, MediaType
 from models.service_list import Services
 from senders.media_sender import MediaSender
 from storage.db.crud import get_chat_settings, get_user_settings, get_media_cache
-from tasks.task_manager import task_manager
+from tasks.task_manager import DownloadQueueFull, task_manager
 from utils import handle_lossless_response, extract_url
 from utils.statistics_helper import log_download_event
 
@@ -98,7 +98,7 @@ async def process_track(
                     base_url=settings.LOSSLESS_CORE_URL,
                 )
         except BotError as e:
-            if e.code in (ErrorCode.DOWNLOAD_CANCELLED, ErrorCode.RATE_LIMITED):
+            if e.code == ErrorCode.DOWNLOAD_CANCELLED or isinstance(e, DownloadQueueFull):
                 raise e
             logger.info(
                 f"Lossless unavailable for {isrc}, falling back to standard quality"
@@ -241,7 +241,7 @@ async def apple_handler(
                     )
                     success_count += 1
                 except BotError as e:
-                    if e.code in (ErrorCode.DOWNLOAD_CANCELLED, ErrorCode.RATE_LIMITED):
+                    if e.code == ErrorCode.DOWNLOAD_CANCELLED or isinstance(e, DownloadQueueFull):
                         await message.answer(i18n.get("playlist-stopped"))
                         skipped_cancelled = True
                         break

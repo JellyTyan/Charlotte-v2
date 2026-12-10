@@ -626,6 +626,19 @@ async def update_global_settings(session: AsyncSession, key: str, value) -> None
     await cache_delete("global_settings")
 
 
+async def toggle_global_blocked_service(session: AsyncSession, service: str) -> None:
+    key = "blocked_services"
+    await session.execute(insert(BotSetting).values(key=key, value="[]")
+                          .on_conflict_do_nothing(index_elements=[BotSetting.key]))
+    value = (await session.execute(select(BotSetting.value).where(BotSetting.key == key).with_for_update())).scalar_one()
+    blocked = json.loads(value)
+    if service in blocked:
+        blocked.remove(service)
+    else:
+        blocked.append(service)
+    await update_global_settings(session, key, blocked)
+
+
 # ─── Membership: who blocked the bot, where the bot still is ────────────────────
 
 BOT_STATUS_TTL = 6 * 3600  # freshness comes from my_chat_member events; the TTL only covers missed ones
@@ -1311,13 +1324,9 @@ async def search_cached_music(
 
 
 async def ban_user_from_public_saves(session: AsyncSession, user_id: int) -> bool:
-    """Заблокировать пользователю возможность предлагать мемы в публичную библиотеку."""
-    stmt = select(PublicSavesBan).where(PublicSavesBan.user_id == user_id)
-    existing = (await session.execute(stmt)).scalar_one_or_none()
-    if not existing:
-        ban = PublicSavesBan(user_id=user_id)
-        session.add(ban)
-        await session.commit()
+    await session.execute(insert(PublicSavesBan).values(user_id=user_id)
+                          .on_conflict_do_nothing(index_elements=[PublicSavesBan.user_id]))
+    await session.commit()
     return True
 
 
