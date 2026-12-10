@@ -277,9 +277,14 @@ class DownloadScope:
 
 
 class TaskManager:
-    def __init__(self):
+    def __init__(self, *, max_active: int = 10, max_pending: int = 50, max_per_user: int = 3):
+        if max_active < 1 or max_pending < 0 or max_per_user < 1:
+            raise ValueError("Invalid download admission limits")
+        self._max_scopes = max_active + max_pending
+        self._max_per_user = max_per_user
+        self._scope_count = 0
         self._user_locks: dict[int, tuple[asyncio.Semaphore, int]] = {}
-        self._global_semaphore = asyncio.Semaphore(10)
+        self._global_semaphore = asyncio.Semaphore(max_active)
         self._scopes: dict[int, set[DownloadScope]] = {}
         self._scope: ContextVar[DownloadScope | None] = ContextVar("download_scope", default=None)
 
@@ -290,7 +295,11 @@ class TaskManager:
         if current is not None and current.user_id == user_id:
             yield current
             return
+        # No await between checking capacity and registering the new scope.
+        if self._scope_count >= self._max_scopes or len(self._scopes.get(user_id, ())) >= self._max_per_user:
+            raise BotError(code=ErrorCode.RATE_LIMITED, message="Download queue is full. Try again later.", is_logged=False)
         scope = DownloadScope(user_id)
+        self._scope_count += 1
         scopes = self._scopes.setdefault(user_id, set())
         scopes.add(scope)
         token = self._scope.set(scope)
@@ -299,6 +308,7 @@ class TaskManager:
         finally:
             self._scope.reset(token)
             scopes.discard(scope)
+            self._scope_count -= 1
             if not scopes:
                 self._scopes.pop(user_id, None)
 
@@ -470,4 +480,8 @@ class TaskManager:
         return bool(self._scopes.get(user_id))
 
 
-task_manager = TaskManager()
+task_manager = TaskManager(
+    max_active=settings.DOWNLOAD_MAX_ACTIVE,
+    max_pending=settings.DOWNLOAD_MAX_PENDING,
+    max_per_user=settings.DOWNLOAD_MAX_PER_USER,
+)

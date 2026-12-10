@@ -52,7 +52,8 @@ def load(name, path, dependencies):
 
 manager_module = load("stage1_task_manager", "tasks/task_manager.py", {
     "core.config": module("core.config", settings=types.SimpleNamespace(
-        MEDIA_CORE_URL="http://core", LOSSLESS_CORE_URL="http://lossless")),
+        MEDIA_CORE_URL="http://core", LOSSLESS_CORE_URL="http://lossless",
+        DOWNLOAD_MAX_ACTIVE=10, DOWNLOAD_MAX_PENDING=50, DOWNLOAD_MAX_PER_USER=3)),
     "utils.progress": module("utils.progress", StatusMessage=Mock(from_context=Mock(return_value=None))),
 })
 

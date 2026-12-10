@@ -2,6 +2,7 @@ import logging
 
 from aiogram import BaseMiddleware
 from aiogram.types import Message
+from redis.exceptions import RedisError
 
 from core.config import settings
 from storage.cache import redis_client as redis_module
@@ -9,11 +10,25 @@ from storage.cache import redis_client as redis_module
 
 logger = logging.getLogger(__name__)
 
+# One operation, including repair of keys left without a TTL by older versions.
+RATE_LIMIT_SCRIPT = """
+local count = redis.call('INCR', KEYS[1])
+local ttl = redis.call('TTL', KEYS[1])
+if ttl < 0 then
+    redis.call('EXPIRE', KEYS[1], ARGV[1])
+    ttl = tonumber(ARGV[1])
+end
+return {count, ttl}
+"""
+
+
 class RateLimiter(BaseMiddleware):
     """
     Middleware to control users rate limits.
     """
     def __init__(self, rate: int = 10, per: int = 60):
+        if rate <= 0 or per <= 0:
+            raise ValueError("rate and period must be positive")
         self.rate = rate
         self.per = per
 
@@ -34,22 +49,26 @@ class RateLimiter(BaseMiddleware):
             logger.warning("Redis unavailable, skipping rate limit check")
             return await handler(event, data)
 
-        user_id = event.from_user.id
         requests_key = f"rate_limit:requests:{user_id}"
         notified_key = f"rate_limit:notified:{user_id}"
 
-        current_count = await client.incr(requests_key)
-        if current_count == 1:
-            await client.expire(requests_key, self.per)
+        try:
+            current_count, ttl = await client.eval(RATE_LIMIT_SCRIPT, 1, requests_key, self.per)
+            if current_count > self.rate:
+                # Only one competing update gets permission to send a warning.
+                notify = await client.set(notified_key, "1", ex=max(1, ttl), nx=True)
+            else:
+                notify = False
+        except RedisError:
+            logger.warning("Redis rate limiter unavailable; using local download admission limits", exc_info=True)
+            return await handler(event, data)
 
         if current_count > self.rate:
-            already_notified = await client.get(notified_key)
-            if not already_notified:
+            if notify:
                 i18n = data.get("i18n")
-                msg = i18n.get("too-many-requests") if i18n else "⏳ Too many requests. Please wait."
+                msg = i18n.get("too-many-requests") if i18n else "Too many requests. Please wait."
                 from utils.ephemeral import send_smart_message
                 await send_smart_message(event, msg, for_user_id=user_id)
-                await client.set(notified_key, "1", ex=self.per)
             return
 
         return await handler(event, data)

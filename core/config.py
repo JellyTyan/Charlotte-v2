@@ -14,6 +14,9 @@ class Config(BaseSettings):
     LOSSLESS_CORE_URL: str
     MEDIA_CORE_URL: str
     UPDATE_MAX_AGE_SECONDS: int = Field(default=60, gt=0)
+    DOWNLOAD_MAX_ACTIVE: int = Field(default=10, gt=0)
+    DOWNLOAD_MAX_PENDING: int = Field(default=50, ge=0)
+    DOWNLOAD_MAX_PER_USER: int = Field(default=3, gt=0)
     MUSIC_REFRESH: bool = False  # tasks/music_refresh.py: slowly re-download all cached tracks
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

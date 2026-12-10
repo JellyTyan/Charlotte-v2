@@ -98,7 +98,7 @@ async def process_track(
                     base_url=settings.LOSSLESS_CORE_URL,
                 )
         except BotError as e:
-            if e.code == ErrorCode.DOWNLOAD_CANCELLED:
+            if e.code in (ErrorCode.DOWNLOAD_CANCELLED, ErrorCode.RATE_LIMITED):
                 raise e
             logger.info(
                 f"Lossless unavailable for {isrc}, falling back to standard quality"
@@ -241,7 +241,7 @@ async def apple_handler(
                     )
                     success_count += 1
                 except BotError as e:
-                    if e.code == ErrorCode.DOWNLOAD_CANCELLED:
+                    if e.code in (ErrorCode.DOWNLOAD_CANCELLED, ErrorCode.RATE_LIMITED):
                         await message.answer(i18n.get("playlist-stopped"))
                         skipped_cancelled = True
                         break

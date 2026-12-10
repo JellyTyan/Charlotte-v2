@@ -107,7 +107,7 @@ async def process_track(
                     coro=fetch_core_download(http_client, payload, original_url),
                 )
         except BotError as e:
-            if e.code == ErrorCode.DOWNLOAD_CANCELLED:
+            if e.code in (ErrorCode.DOWNLOAD_CANCELLED, ErrorCode.RATE_LIMITED):
                 raise e
             logger.info(
                 f"Lossless unavailable for {isrc}, falling back to standard quality"
@@ -249,7 +249,7 @@ async def deezer_handler(
                     )
                     success_count += 1
                 except BotError as e:
-                    if e.code == ErrorCode.DOWNLOAD_CANCELLED:
+                    if e.code in (ErrorCode.DOWNLOAD_CANCELLED, ErrorCode.RATE_LIMITED):
                         await message.answer(i18n.get("playlist-stopped"))
                         skipped_cancelled = True
                         break
