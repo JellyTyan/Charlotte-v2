@@ -426,7 +426,8 @@ async def create_usage_log(session: AsyncSession, user_id: int, service_name: st
 
 async def create_payment_log(session: AsyncSession, user_id: int, amount: int, currency: str, payload: str,
                             telegram_payment_charge_id: str, provider_payment_charge_id: str = None,
-                            status: str = "completed"):
+                            status: str = "completed") -> bool:
+    """Register a charge once; return True only for the transaction that inserted it."""
     from .models import Payment
     stmt = insert(Payment).values(
         user_id=user_id,

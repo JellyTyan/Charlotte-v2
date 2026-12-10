@@ -23,6 +23,10 @@ class BanCheckMiddleware(BaseMiddleware):
         if isinstance(event, Update) and event.event:
             target_event = event.event
 
+        # Successful payments are already charged: always settle them, even if access changed.
+        if getattr(target_event, "successful_payment", None) is not None:
+            return await handler(event, data)
+
         user_id = from_user.id if from_user else None
         chat_id = chat.id if chat else None
 

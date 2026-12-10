@@ -190,13 +190,22 @@ async def support_successful_payment(message: Message, db_session: AsyncSession,
         stars=stars
     )
 
+    # Commit the financial operation before optional presentation work.
+    await db_session.commit()
+
     # Add to supporters list
-    name = message.from_user.full_name or message.from_user.username or str(message.from_user.id)
-    settings = await get_global_settings(db_session)
-    supporters = settings.get("supporters", [])
-    if name not in supporters:
-        supporters.append(name)
-        await update_global_settings(db_session, "supporters", supporters)
+    try:
+        name = message.from_user.full_name or message.from_user.username or str(message.from_user.id)
+        settings = await get_global_settings(db_session)
+        supporters = settings.get("supporters", [])
+        if name not in supporters:
+            supporters.append(name)
+            await update_global_settings(db_session, "supporters", supporters)
+
+        await db_session.commit()
+    except Exception:
+        await db_session.rollback()
+        logger.exception("Failed to update supporters wall")
 
     user = await get_user(db_session, message.from_user.id)
     if user and user.is_lifetime_premium:
@@ -208,8 +217,6 @@ async def support_successful_payment(message: Message, db_session: AsyncSession,
     else:
         success_text = i18n.support.success.tip(stars=stars, progress=progress)
 
-    # Persist the payment and entitlement together before notifying Telegram.
-    await db_session.commit()
     await answer_with_effect(
         message,
         success_text,
