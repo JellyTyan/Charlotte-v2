@@ -25,12 +25,6 @@ async def is_user_ephemeral_enabled(user_id: int | None) -> bool:
     if not user_id:
         return False
     try:
-        from storage.cache.redis_client import cache_get
-        cached = await cache_get(f"user_settings:{user_id}")
-        if cached and isinstance(cached, dict):
-            exp = cached.get("experimental", {})
-            return bool(exp.get("ephemeral_messages", False))
-
         from storage.db import database_manager
         from storage.db.crud import get_user_settings
         async with database_manager.async_session() as session:

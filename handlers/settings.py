@@ -72,20 +72,15 @@ def get_desc(key: str, i18n: TranslatorRunner) -> str:
     mapped = str(DESC_MAPPING.get(key, key))
     return i18n.get(f"desc-{mapped.replace('_', '-')}")
 
-async def get_settings_obj(db_session: AsyncSession, chat_id: int, user_id: int) -> tuple[UserSettingsJson | ChatSettingsJson, bool]:
+async def get_settings_obj(db_session: AsyncSession, chat_id: int, user_id: int, *, for_update: bool = False) -> tuple[UserSettingsJson | ChatSettingsJson, bool]:
     is_group = chat_id < 0
     if is_group:
-        settings = await get_chat_settings(db_session, chat_id)
-        if not settings:
+        if for_update:
             await create_chat(db_session, chat_id, user_id)
-            settings = await get_chat_settings(db_session, chat_id)
-        return settings, True
-    else:
-        settings = await get_user_settings(db_session, user_id)
-        if not settings:
-            await create_user(db_session, user_id)
-            settings = await get_user_settings(db_session, user_id)
-        return settings, False
+        return await get_chat_settings(db_session, chat_id, for_update=for_update), True
+    if for_update:
+        await create_user(db_session, user_id)
+    return await get_user_settings(db_session, user_id, for_update=for_update), False
 
 async def save_settings_obj(db_session: AsyncSession, chat_id: int, user_id: int, settings):
     is_group = chat_id < 0
@@ -93,6 +88,7 @@ async def save_settings_obj(db_session: AsyncSession, chat_id: int, user_id: int
         await update_chat_settings(db_session, chat_id, settings)
     else:
         await update_user_settings(db_session, user_id, settings)
+    await db_session.commit()  # Release the row lock before editing Telegram messages.
 
 
 def build_main_keyboard(settings, i18n: TranslatorRunner, is_group: bool = False) -> InlineKeyboardMarkup:
@@ -265,6 +261,17 @@ async def check_if_admin_or_owner(bot: Bot, chat_id: int, user_id: int) -> bool:
     chat_member = await bot.get_chat_member(chat_id, user_id)
     return chat_member.status in [ChatMemberStatus.CREATOR, ChatMemberStatus.ADMINISTRATOR]
 
+async def can_mutate_settings(callback: CallbackQuery, i18n: TranslatorRunner) -> bool:
+    if callback.message is None:
+        return False
+    if callback.message.chat.id >= 0:
+        return True
+    if callback.bot and await check_if_admin_or_owner(callback.bot, callback.message.chat.id, callback.from_user.id):
+        return True
+    await callback.answer(i18n.get("settings-no-permission"), show_alert=True)
+    return False
+
+
 async def safe_edit_text(callback: CallbackQuery, text: str, reply_markup: InlineKeyboardMarkup, parse_mode: str = ParseMode.MARKDOWN):
     try:
         if isinstance(callback.message, InaccessibleMessage) or callback.message is None:
@@ -405,7 +412,9 @@ async def apply_experimental_ephemeral(callback: CallbackQuery, i18n: Translator
     if callback.message is None or callback.data is None: return
     val_str = callback.data.replace("toggle_experimental_ephemeral_messages_", "")
     val = val_str == "True"
-    settings, is_group = await get_settings_obj(db_session, callback.message.chat.id, callback.from_user.id)
+    if not await can_mutate_settings(callback, i18n):
+        return
+    settings, is_group = await get_settings_obj(db_session, callback.message.chat.id, callback.from_user.id, for_update=True)
     if is_group or not isinstance(settings, UserSettingsJson):
         await callback.answer(i18n.get("settings-no-allowed-groups"), show_alert=True)
         return
@@ -534,7 +543,9 @@ async def menu_service_block(callback: CallbackQuery, i18n: TranslatorRunner, db
 
     service = callback.data.replace("block_svc_", "")
 
-    settings, is_group = await get_settings_obj(db_session, callback.message.chat.id, callback.from_user.id)
+    if not await can_mutate_settings(callback, i18n):
+        return
+    settings, is_group = await get_settings_obj(db_session, callback.message.chat.id, callback.from_user.id, for_update=True)
     if not isinstance(settings, ChatSettingsJson):
         logger.error(f"Not a chat settings: {type(settings)}")
         return
@@ -562,7 +573,9 @@ async def apply_profile_setting(callback: CallbackQuery, i18n: TranslatorRunner,
 
     chat_id = callback.message.chat.id
 
-    settings, is_group = await get_settings_obj(db_session, chat_id, callback.from_user.id)
+    if not await can_mutate_settings(callback, i18n):
+        return
+    settings, is_group = await get_settings_obj(db_session, chat_id, callback.from_user.id, for_update=True)
     setattr(settings.profile, key, new_value)
     await save_settings_obj(db_session, chat_id, callback.from_user.id, settings)
 
@@ -590,7 +603,9 @@ async def apply_service_setting(callback: CallbackQuery, i18n: TranslatorRunner,
     new_value = data[last_uscores+1:] == "True"
 
     chat_id = callback.message.chat.id
-    settings, is_group = await get_settings_obj(db_session, chat_id, callback.from_user.id)
+    if not await can_mutate_settings(callback, i18n):
+        return
+    settings, is_group = await get_settings_obj(db_session, chat_id, callback.from_user.id, for_update=True)
     svc_settings = getattr(settings.services, target_service)
     setattr(svc_settings, key, new_value)
     await save_settings_obj(db_session, chat_id, callback.from_user.id, settings)
@@ -611,7 +626,9 @@ async def apply_service_uimode(callback: CallbackQuery, i18n: TranslatorRunner, 
     new_mode = parts[3]
 
     chat_id = callback.message.chat.id
-    settings, is_group = await get_settings_obj(db_session, chat_id, callback.from_user.id)
+    if not await can_mutate_settings(callback, i18n):
+        return
+    settings, is_group = await get_settings_obj(db_session, chat_id, callback.from_user.id, for_update=True)
     svc_settings = getattr(settings.services, target_service)
     svc_settings.ui_mode = new_mode
     if hasattr(svc_settings, "simple"):
@@ -656,7 +673,9 @@ async def settings_lang_menu(callback: CallbackQuery, i18n: TranslatorRunner, db
 async def settings_lang_set(callback: CallbackQuery, state: FSMContext, i18n: TranslatorRunner, db_session: AsyncSession):
     if callback.message is None or callback.data is None: return
     lang = callback.data.replace("settings_lang_set_", "")
-    settings, is_group = await get_settings_obj(db_session, callback.message.chat.id, callback.from_user.id)
+    if not await can_mutate_settings(callback, i18n):
+        return
+    settings, is_group = await get_settings_obj(db_session, callback.message.chat.id, callback.from_user.id, for_update=True)
     settings.profile.language = lang
     await save_settings_obj(db_session, callback.message.chat.id, callback.from_user.id, settings)
 
@@ -696,7 +715,9 @@ async def settings_title_language_set(callback: CallbackQuery, i18n: TranslatorR
     if callback.message is None or callback.data is None: return
     lang = callback.data.replace("settings_title_lang_set_", "")
 
-    settings, is_group = await get_settings_obj(db_session, callback.message.chat.id, callback.from_user.id)
+    if not await can_mutate_settings(callback, i18n):
+        return
+    settings, is_group = await get_settings_obj(db_session, callback.message.chat.id, callback.from_user.id, for_update=True)
 
     if hasattr(settings.profile, 'title_language'):
         settings.profile.title_language = lang
@@ -749,7 +770,9 @@ async def cunban_user_callback(callback: CallbackQuery, i18n: TranslatorRunner, 
         return
 
     chat_id = callback.message.chat.id
-    settings, is_group = await get_settings_obj(db_session, chat_id, callback.from_user.id)
+    if not await can_mutate_settings(callback, i18n):
+        return
+    settings, is_group = await get_settings_obj(db_session, chat_id, callback.from_user.id, for_update=True)
     if not is_group or not isinstance(settings, ChatSettingsJson):
         await callback.answer(i18n.get("settings-no-allowed-dm"), show_alert=True)
         return

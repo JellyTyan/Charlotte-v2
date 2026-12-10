@@ -65,7 +65,7 @@ async def cban_command(message: Message, i18n: TranslatorRunner, db_session: Asy
         await send_smart_message(message, i18n.get("cban-cannot-ban-admin"), for_user_id=message.from_user.id)
         return
 
-    chat_settings = await get_chat_settings(db_session, message.chat.id)
+    chat_settings = await get_chat_settings(db_session, message.chat.id, for_update=True)
     if not chat_settings:
         await send_smart_message(message, i18n.get("general-error"), for_user_id=message.from_user.id)
         return
@@ -80,6 +80,7 @@ async def cban_command(message: Message, i18n: TranslatorRunner, db_session: Asy
 
     chat_settings.profile.banned_users.add(target_id)
     await update_chat_settings(db_session, message.chat.id, chat_settings)
+    await db_session.commit()
 
     await send_smart_message(
         message,
@@ -107,7 +108,7 @@ async def cunban_command(message: Message, i18n: TranslatorRunner, db_session: A
         await send_smart_message(message, i18n.get("cunban-usage"), for_user_id=message.from_user.id)
         return
 
-    chat_settings = await get_chat_settings(db_session, message.chat.id)
+    chat_settings = await get_chat_settings(db_session, message.chat.id, for_update=True)
     if not chat_settings:
         await send_smart_message(message, i18n.get("general-error"), for_user_id=message.from_user.id)
         return
@@ -122,6 +123,7 @@ async def cunban_command(message: Message, i18n: TranslatorRunner, db_session: A
 
     chat_settings.profile.banned_users.remove(target_id)
     await update_chat_settings(db_session, message.chat.id, chat_settings)
+    await db_session.commit()
 
     await send_smart_message(
         message,

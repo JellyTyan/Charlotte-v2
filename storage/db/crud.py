@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
 
 from .models import Users, Chats, Statistics, BotSetting, MediaCache, UserSaves, PublicSavesBan
-from storage.cache.redis_client import cache_get, cache_set, cache_delete, orm_to_dict, dict_to_orm
+from storage.cache.redis_client import cache_get, cache_set, cache_delete
 from models.settings import UserSettingsJson, ChatSettingsJson
 from models.media_cache import MediaCacheDTO
 from utils.search_utils import escape_ilike, query_variants
@@ -30,26 +30,13 @@ from utils.search_utils import escape_ilike, query_variants
 logger = logging.getLogger(__name__)
 
 
-async def get_user(session: AsyncSession, user_id: int) -> Users | None:
-    """Get user from database
-
-    Args:
-        session (AsyncSession): Database session
-        user_id (int): User ID
-
-    Returns:
-        Users | None: User object
-    """
-    cache_key = f"user:{user_id}"
-    cached = await cache_get(cache_key)
-    if cached:
-        return dict_to_orm(Users, cached)
-
-    result = await session.execute(select(Users).where(Users.user_id == user_id))
-    user = result.scalar_one_or_none()
-    if user:
-        await cache_set(cache_key, orm_to_dict(user), ttl=3600)
-    return user
+async def get_user(session: AsyncSession, user_id: int, *, for_update: bool = False) -> Users | None:
+    # Authorization and sponsorship must observe committed database state, not an
+    # independently expiring Redis copy. Also refresh an existing ORM identity.
+    stmt = select(Users).where(Users.user_id == user_id).execution_options(populate_existing=True)
+    if for_update:
+        stmt = stmt.with_for_update()
+    return (await session.execute(stmt)).scalar_one_or_none()
 
 async def create_user(session: AsyncSession, user_id: int) -> tuple[Users, bool]:
     stmt = select(Users).where(Users.user_id == user_id)
@@ -67,28 +54,12 @@ async def create_user(session: AsyncSession, user_id: int) -> tuple[Users, bool]
         return created, True
     return (await session.execute(stmt)).scalar_one(), False
 
-async def get_user_settings(session: AsyncSession, user_id: int) -> UserSettingsJson:
-    """Get user settings from database
-
-    Args:
-        session (AsyncSession): Database session
-        user_id (int): User ID
-
-    Returns:
-        UserSettings | None: User settings object
-    """
-    cache_key = f"user_settings:{user_id}"
-    cached = await cache_get(cache_key)
-    if cached:
-        return UserSettingsJson.model_validate(cached)
-
-    result = await session.execute(select(Users.settings_json).where(Users.user_id == user_id))
-    settings = result.scalar_one_or_none()
-    if settings:
-        await cache_set(cache_key, settings, ttl=3600)
-        return UserSettingsJson.model_validate(settings)
-    else:
-        return UserSettingsJson.model_validate({})
+async def get_user_settings(session: AsyncSession, user_id: int, *, for_update: bool = False) -> UserSettingsJson:
+    stmt = select(Users.settings_json).where(Users.user_id == user_id)
+    if for_update:
+        stmt = stmt.with_for_update()
+    value = (await session.execute(stmt)).scalar_one_or_none()
+    return UserSettingsJson.model_validate(value or {})
 
 async def update_user_premium(session: AsyncSession, user_id: int, premium_ends: datetime.datetime):
     if premium_ends and getattr(premium_ends, 'tzinfo', None) is not None:
@@ -101,9 +72,10 @@ async def update_user_premium(session: AsyncSession, user_id: int, premium_ends:
     await cache_delete(f"user:{user_id}")
 
 async def grant_sponsorship(session: AsyncSession, user_id: int, days: int, stars_donated: int = 0):
-    user = await get_user(session, user_id)
+    user = await get_user(session, user_id, for_update=True)
     if not user:
-        user, _ = await create_user(session, user_id)
+        await create_user(session, user_id)
+        user = await get_user(session, user_id, for_update=True)
         
     now_naive = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
     current_end = user.premium_ends if user.premium_ends else now_naive
@@ -146,7 +118,7 @@ async def add_donation_stars(
     Uses row-level locking (with_for_update) to prevent race conditions on concurrent payments.
     Returns: (earned_months, progress_to_next_100, new_premium_ends)
     """
-    stmt = select(Users).where(Users.user_id == user_id).with_for_update()
+    stmt = select(Users).where(Users.user_id == user_id).with_for_update().execution_options(populate_existing=True)
     result = await session.execute(stmt)
     user = result.scalar_one_or_none()
     if not user:
@@ -208,7 +180,7 @@ async def refund_donation_stars(
     Deducts refunded stars from user and adjusts sponsorship if milestones were lost.
     Returns: (new_stars, new_premium_ends)
     """
-    stmt = select(Users).where(Users.user_id == user_id).with_for_update()
+    stmt = select(Users).where(Users.user_id == user_id).with_for_update().execution_options(populate_existing=True)
     result = await session.execute(stmt)
     user = result.scalar_one_or_none()
     if not user:
@@ -281,7 +253,7 @@ async def sync_historical_donations(session: AsyncSession) -> int:
         if not total_stars or total_stars <= 0:
             continue
 
-        user_stmt = select(Users).where(Users.user_id == user_id).with_for_update()
+        user_stmt = select(Users).where(Users.user_id == user_id).with_for_update().execution_options(populate_existing=True)
         user_res = await session.execute(user_stmt)
         user = user_res.scalar_one_or_none()
 
@@ -334,35 +306,26 @@ async def sync_historical_donations(session: AsyncSession) -> int:
     return updated_count
 
 
+def merge_settings(existing: dict, changes: dict) -> dict:
+    """Merge validated settings into the stored document without dropping unknown fields."""
+    merged = dict(existing)
+    for key, value in changes.items():
+        previous = merged.get(key)
+        merged[key] = merge_settings(previous, value) if isinstance(previous, dict) and isinstance(value, dict) else value
+    return merged
+
+
 async def update_user_settings(session: AsyncSession, user_id: int, settings: UserSettingsJson):
+    existing = (await session.execute(select(Users.settings_json).where(Users.user_id == user_id).with_for_update())).scalar_one()
     await session.execute(
-        update(Users)
-        .where(Users.user_id == user_id)
-        .values(settings_json=settings.model_dump(mode="json"))
+        update(Users).where(Users.user_id == user_id)
+        .values(settings_json=merge_settings(existing or {}, settings.model_dump(mode="json")))
     )
     await cache_delete(f"user_settings:{user_id}")
 
-
 async def get_chat(session: AsyncSession, chat_id: int) -> Chats | None:
-    """Get chat from database
-
-    Args:
-        session (AsyncSession): Database session
-        chat_id (int): User ID
-
-    Returns:
-        Chats | None: Chat object
-    """
-    cache_key = f"chat:{chat_id}"
-    cached = await cache_get(cache_key)
-    if cached:
-        return dict_to_orm(Chats, cached)
-
-    result = await session.execute(select(Chats).where(Chats.chat_id == chat_id))
-    chat = result.scalar_one_or_none()
-    if chat:
-        await cache_set(cache_key, orm_to_dict(chat), ttl=3600)
-    return chat
+    stmt = select(Chats).where(Chats.chat_id == chat_id).execution_options(populate_existing=True)
+    return (await session.execute(stmt)).scalar_one_or_none()
 
 async def create_chat(session: AsyncSession, chat_id: int, owner_id: int) -> Chats | None:
     stmt = select(Chats).where(Chats.chat_id == chat_id)
@@ -377,38 +340,20 @@ async def create_chat(session: AsyncSession, chat_id: int, owner_id: int) -> Cha
         return created
     return (await session.execute(stmt)).scalar_one()
 
-async def get_chat_settings(session: AsyncSession, chat_id: int) -> ChatSettingsJson:
-    """Get chat settings from database
-
-    Args:
-        session (AsyncSession): Database session
-        chat_id (int): Chat ID
-
-    Returns:
-        ChatSettingsJson | None: Chat settings object
-    """
-    cache_key = f"chat_settings:{chat_id}"
-    cached = await cache_get(cache_key)
-    if cached:
-        return ChatSettingsJson.model_validate(cached)
-
-    result = await session.execute(select(Chats.settings_json).where(Chats.chat_id == chat_id))
-    settings = result.scalar_one_or_none()
-    if settings is not None:
-        await cache_set(cache_key, settings, ttl=3600)
-        return ChatSettingsJson.model_validate(settings)
-    else:
-        return ChatSettingsJson.model_validate({})
+async def get_chat_settings(session: AsyncSession, chat_id: int, *, for_update: bool = False) -> ChatSettingsJson:
+    stmt = select(Chats.settings_json).where(Chats.chat_id == chat_id)
+    if for_update:
+        stmt = stmt.with_for_update()
+    value = (await session.execute(stmt)).scalar_one_or_none()
+    return ChatSettingsJson.model_validate(value or {})
 
 async def update_chat_settings(session: AsyncSession, chat_id: int, settings: ChatSettingsJson):
-    settings_dict = settings.model_dump(mode="json")
+    existing = (await session.execute(select(Chats.settings_json).where(Chats.chat_id == chat_id).with_for_update())).scalar_one()
     await session.execute(
-        update(Chats)
-        .where(Chats.chat_id == chat_id)
-        .values(settings_json=settings_dict)
+        update(Chats).where(Chats.chat_id == chat_id)
+        .values(settings_json=merge_settings(existing or {}, settings.model_dump(mode="json")))
     )
     await cache_delete(f"chat_settings:{chat_id}")
-
 
 async def create_usage_log(session: AsyncSession, user_id: int, service_name: str, event_type: str, status: str) -> Statistics | None:
     statistics = Statistics(service_name=service_name, user_id=user_id, event_type=event_type, status=status)
@@ -606,10 +551,10 @@ async def toggle_lifetime_premium(session: AsyncSession, user_id: int) -> bool |
     :param session: AsyncSession
     :return: bool: True when toggled on premium, False when toggled off premium. None when some error occurs.
     """
-    user = await get_user(session=session, user_id=user_id)
+    user = await get_user(session=session, user_id=user_id, for_update=True)
     if user is None:
-        await create_user(session=session, user_id=user_id)  # noqa: F841
-        user = await get_user(session=session, user_id=user_id)
+        await create_user(session=session, user_id=user_id)
+        user = await get_user(session=session, user_id=user_id, for_update=True)
 
     if not user:
         return None
@@ -653,10 +598,6 @@ async def list_of_banned_users(session: AsyncSession) -> list[Users]:
     return list(result.scalars().all())
 
 async def get_global_settings(session: AsyncSession) -> dict:
-    cached = await cache_get("global_settings")
-    if cached:
-        return cached
-
     stmt = select(BotSetting)
     result = await session.execute(stmt)
     settings = result.scalars().all()
@@ -669,7 +610,6 @@ async def get_global_settings(session: AsyncSession) -> dict:
         except (json.JSONDecodeError, TypeError):
             data[s.key] = s.value
 
-    await cache_set("global_settings", data, ttl=86400)
     return data
 
 
@@ -678,15 +618,10 @@ async def update_global_settings(session: AsyncSession, key: str, value) -> None
     if not isinstance(value, str):
         value = json.dumps(value)
 
-    stmt = select(BotSetting).where(BotSetting.key == key)
-    result = await session.execute(stmt)
-    setting = result.scalars().first()
-
-    if setting:
-        setting.value = value
-    else:
-        setting = BotSetting(key=key, value=value)
-        session.add(setting)
+    await session.execute(
+        insert(BotSetting).values(key=key, value=value)
+        .on_conflict_do_update(index_elements=[BotSetting.key], set_={"value": value})
+    )
 
     await cache_delete("global_settings")
 
@@ -1383,7 +1318,6 @@ async def ban_user_from_public_saves(session: AsyncSession, user_id: int) -> boo
         ban = PublicSavesBan(user_id=user_id)
         session.add(ban)
         await session.commit()
-    await cache_set(f"public_saves_banned:{user_id}", {"banned": True}, ttl=86400)
     return True
 
 
@@ -1398,14 +1332,9 @@ async def unban_user_from_public_saves(session: AsyncSession, user_id: int) -> b
 
 async def is_user_public_saves_banned(session: AsyncSession, user_id: int) -> bool:
     """Проверить, заблокирован ли пользователь от публикации мемов."""
-    cached = await cache_get(f"public_saves_banned:{user_id}")
-    if cached is not None and isinstance(cached, dict):
-        return bool(cached.get("banned", False))
-
     stmt = select(PublicSavesBan).where(PublicSavesBan.user_id == user_id)
     res = (await session.execute(stmt)).scalar_one_or_none()
     is_banned = res is not None
-    await cache_set(f"public_saves_banned:{user_id}", {"banned": is_banned}, ttl=3600)
     return is_banned
 
 

@@ -78,11 +78,12 @@ async def start_command(
         if is_new:
             lang = _resolve_lang(message.from_user.language_code)
             if lang != "en":
-                settings = await get_user_settings(session=db_session, user_id=message.from_user.id)
+                settings = await get_user_settings(session=db_session, user_id=message.from_user.id, for_update=True)
                 settings.profile.language = lang
                 await update_user_settings(session=db_session, user_id=message.from_user.id, settings=settings)
                 i18n = _translator_hub.get_translator_by_locale(lang)
 
+        await db_session.commit()
         bot = await message.bot.me()
 
         builder = InlineKeyboardBuilder()

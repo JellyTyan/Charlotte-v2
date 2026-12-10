@@ -58,6 +58,7 @@ class BanCheckMiddleware(BaseMiddleware):
                 except Exception:
                     logger.debug("bot status probe failed", exc_info=True)
             if user and user.is_banned:
+                await session.commit()
                 if isinstance(target_event, CallbackQuery):
                     i18n = data.get("i18n")
                     alert_text = i18n.get("banned-global") if i18n else "🚫 You are globally banned."
@@ -76,6 +77,7 @@ class BanCheckMiddleware(BaseMiddleware):
             if chat_id and chat_id < 0:
                 chat_settings = await get_chat_settings(session, chat_id)
                 if chat_settings and user_id in chat_settings.profile.banned_users:
+                    await session.commit()
                     if isinstance(target_event, CallbackQuery):
                         i18n = data.get("i18n")
                         alert_text = i18n.get("banned-chat") if i18n else "🚫 You are banned in this chat."
@@ -85,10 +87,7 @@ class BanCheckMiddleware(BaseMiddleware):
                             logger.debug("best-effort call failed", exc_info=True)
                     return
 
-            try:
-                await session.commit()
-            except Exception:
-                await session.rollback()
+            await session.commit()
 
         return await handler(event, data)
 
