@@ -53,18 +53,19 @@ async def get_user(session: AsyncSession, user_id: int) -> Users | None:
 
 async def create_user(session: AsyncSession, user_id: int) -> tuple[Users, bool]:
     stmt = select(Users).where(Users.user_id == user_id)
-    result = await session.execute(stmt)
-    existing_user = result.scalar_one_or_none()
-
-    if existing_user:
+    existing_user = (await session.execute(stmt)).scalar_one_or_none()
+    if existing_user is not None:
         return existing_user, False
 
-    user = Users(user_id=user_id)
-    session.add(user)
-    await session.flush()
-
-    await cache_set(f"user:{user_id}", orm_to_dict(user), ttl=3600)
-    return user, True
+    # Concurrent creators wait for the unique-key conflict to resolve. No cache
+    # publication here: the caller still owns the transaction and may roll back.
+    created = (await session.execute(
+        insert(Users).values(user_id=user_id)
+        .on_conflict_do_nothing(index_elements=[Users.user_id]).returning(Users)
+    )).scalar_one_or_none()
+    if created is not None:
+        return created, True
+    return (await session.execute(stmt)).scalar_one(), False
 
 async def get_user_settings(session: AsyncSession, user_id: int) -> UserSettingsJson:
     """Get user settings from database
@@ -364,26 +365,17 @@ async def get_chat(session: AsyncSession, chat_id: int) -> Chats | None:
     return chat
 
 async def create_chat(session: AsyncSession, chat_id: int, owner_id: int) -> Chats | None:
-    """Create chat in database
-
-    Args:
-        session (AsyncSession): Database session
-        chat_id (int): Chat ID
-        owner_id (int): User ID
-    """
     stmt = select(Chats).where(Chats.chat_id == chat_id)
-    result = await session.execute(stmt)
-    existing_chat = result.scalar_one_or_none()
-
-    if existing_chat:
-        return existing_chat
-
-    chat = Chats(chat_id=chat_id, owner_id=owner_id)
-    session.add(chat)
-    await session.flush()
-
-    await cache_set(f"chat:{chat_id}", orm_to_dict(chat), ttl=3600)
-    return chat
+    existing = (await session.execute(stmt)).scalar_one_or_none()
+    if existing is not None:
+        return existing
+    created = (await session.execute(
+        insert(Chats).values(chat_id=chat_id, owner_id=owner_id)
+        .on_conflict_do_nothing(index_elements=[Chats.chat_id]).returning(Chats)
+    )).scalar_one_or_none()
+    if created is not None:
+        return created
+    return (await session.execute(stmt)).scalar_one()
 
 async def get_chat_settings(session: AsyncSession, chat_id: int) -> ChatSettingsJson:
     """Get chat settings from database
@@ -640,23 +632,20 @@ async def toggle_lifetime_premium(session: AsyncSession, user_id: int) -> bool |
         return True
     return None
 
-async def ban_user(session: AsyncSession, user_id: int) -> None:
-    res = await session.execute(
-        update(Users).where(Users.user_id == user_id).values(is_banned=True)
+async def _set_user_banned(session: AsyncSession, user_id: int, banned: bool) -> None:
+    await session.execute(
+        insert(Users).values(user_id=user_id, is_banned=banned)
+        .on_conflict_do_update(index_elements=[Users.user_id], set_={"is_banned": banned})
     )
-    if res.rowcount == 0:
-        session.add(Users(user_id=user_id, is_banned=True))
-        await session.flush()
     await cache_delete(f"user:{user_id}")
 
+
+async def ban_user(session: AsyncSession, user_id: int) -> None:
+    await _set_user_banned(session, user_id, True)
+
+
 async def unban_user(session: AsyncSession, user_id: int) -> None:
-    res = await session.execute(
-        update(Users).where(Users.user_id == user_id).values(is_banned=False)
-    )
-    if res.rowcount == 0:
-        session.add(Users(user_id=user_id, is_banned=False))
-        await session.flush()
-    await cache_delete(f"user:{user_id}")
+    await _set_user_banned(session, user_id, False)
 
 async def list_of_banned_users(session: AsyncSession) -> list[Users]:
     stmt = select(Users).where(Users.is_banned == True)
