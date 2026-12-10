@@ -1,5 +1,7 @@
+import logging
 import re
 from aiogram import BaseMiddleware
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import TelegramObject, Message
 from typing import Callable, Dict, Any, Awaitable
 from storage.db.crud import get_chat_settings, get_global_settings, get_user_settings, remember_bot_status
@@ -8,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from storage.cache.redis_client import cache_get
 from utils.progress import current_context
+
+logger = logging.getLogger(__name__)
 
 SERVICE_PATTERNS = {
     "applemusic": r"https?://music\.apple\.com/",
@@ -63,18 +67,26 @@ class ServiceBlockMiddleware(BaseMiddleware):
         settings = None
         session = data.get("db_session")
         if service and session:
+            # Check group posting permissions before sending any service notice.
+            if event.chat.id < 0 and not await bot_can_post(event, session):
+                return
+
             # Blocked globally by the admin: tell the user, otherwise the bot looks broken
             global_settings = await get_global_settings(session)
             if service in global_settings.get("blocked_services", []):
                 await session.commit()
                 i18n = data.get("i18n")
                 if i18n:
-                    await event.reply(i18n.get("service-disabled"))
+                    try:
+                        await event.reply(i18n.get("service-disabled"))
+                    except TelegramBadRequest as exc:
+                        # Permissions may have changed since the cached membership check.
+                        if event.chat.id >= 0 or "not enough rights to send text messages to the chat" not in str(exc).lower():
+                            raise
+                        logger.debug("Cannot send disabled-service notice in chat %s: %s", event.chat.id, exc)
                 return
 
             if event.chat.id < 0:
-                if not await bot_can_post(event, session):
-                    return
                 settings = await get_chat_settings(session, event.chat.id)
                 if isinstance(settings, ChatSettingsJson) and service in settings.profile.blocked_services:
                     return
