@@ -256,7 +256,7 @@ async def resolve_url(http_client: httpx.AsyncClient, url: str, timeout: float =
 
     try:
         if redis_client:
-            await redis_client.setex(key, RESOLVE_TTL, resolved)
+            await redis_client.set(key, resolved, ex=RESOLVE_TTL)
     except Exception as e:
         logger.warning(f"resolve cache write failed: {e}")
     return resolved

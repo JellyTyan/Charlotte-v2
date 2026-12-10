@@ -17,7 +17,7 @@ async def save_message_context(chat_id: int, message_id: int, data: Dict[str, An
         return
     try:
         key = f"msg_ctx:{chat_id}:{message_id}"
-        await client.setex(key, CONTEXT_TTL, json.dumps(data, default=str))
+        await client.set(key, json.dumps(data, default=str), ex=CONTEXT_TTL)
     except Exception as e:
         logger.debug(f"Failed to save message context for {chat_id}:{message_id}: {e}")
 
@@ -50,7 +50,7 @@ async def store_purge_key(cache_key: str) -> str:
     token_hash = url_hash(cache_key)
     if client:
         try:
-            await client.setex(f"purge_tok:{token_hash}", PURGE_TTL, cache_key)
+            await client.set(f"purge_tok:{token_hash}", cache_key, ex=PURGE_TTL)
         except Exception as e:
             logger.warning(f"Failed to store purge token: {e}")
     return f"h:{token_hash}"

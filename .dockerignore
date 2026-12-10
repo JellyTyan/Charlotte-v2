@@ -58,3 +58,7 @@ backups/
 storage/temp/
 storage/cookies/
 .dev/
+
+!.env.dev.example
+.venv/
+.git/

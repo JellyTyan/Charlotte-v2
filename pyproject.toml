@@ -13,29 +13,30 @@ requires-python = ">=3.11"
 
 # Core
 dependencies = [
-    "aiofiles"
+    "aiofiles==25.1.0"
 ]
 
 [project.optional-dependencies]
 bot = [
-    "aiogram[i18n]==3.31.0",
+    "aiogram[i18n]==3.34.0",
     "fluentogram==1.2.1",
-    "python-dotenv==1.2.2",
-    "sqlalchemy==2.0.51",
-    "asyncpg==0.31.0",
-    "greenlet==3.5.3",
-    "redis~=8.0.1",
-    "alembic==1.18.5",
+    "python-dotenv==1.2.4",
+    "sqlalchemy[asyncio]==2.0.59",
+    "asyncpg==0.32.0",
+    "greenlet==3.5.6",
+    "redis==8.2.0",
+    "alembic==1.20.1",
     "translators~=6.0.1",
-    "pydantic-settings",
-    "httpx"
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "httpx==0.29.0"
 ]
 
 # Dev
 [dependency-groups]
 dev = [
-    "ruff",
-    "mypy",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
 ]
 
 [tool.ruff]

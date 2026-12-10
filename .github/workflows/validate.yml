@@ -18,6 +18,16 @@ jobs:
       - run: uv sync --locked --extra bot
       - run: uv pip check
       - run: uv run --locked --extra bot python -m unittest discover -s tests -v
+      - name: Updated runtime smoke with Valkey
+        run: |
+          docker run -d --name charlotte-valkey-smoke -p 127.0.0.1:16379:6379 valkey/valkey:8-alpine
+          trap 'docker rm -f charlotte-valkey-smoke' EXIT
+          for i in {1..30}; do
+            if docker exec charlotte-valkey-smoke valkey-cli ping; then break; fi
+            sleep 1
+          done
+          docker exec charlotte-valkey-smoke valkey-cli ping
+          REDIS_SMOKE_URL=redis://127.0.0.1:16379/0 uv run --locked --extra bot python scripts/check-updated-runtime.py
   compose:
     runs-on: ubuntu-latest
     steps:

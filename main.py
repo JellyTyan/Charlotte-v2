@@ -113,7 +113,7 @@ async def main():
         await bot.delete_webhook(drop_pending_updates=False)
         dp.workflow_data["scheduled_tasks"] = start_scheduled_tasks(bot)
         logger.info("Bot ready to receive messages")
-        await dp.start_polling(bot)
+        await dp.start_polling(bot, tasks_shutdown_timeout=60)
     finally:
         # Also clean up if set_default_commands/delete_webhook/polling startup fails.
         await on_shutdown(dp)

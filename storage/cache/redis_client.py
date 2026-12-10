@@ -126,7 +126,7 @@ async def cache_set(key: str, data: Dict, ttl: int = 3600):
     if not redis_client:
         return
     try:
-        await redis_client.setex(key, ttl, json.dumps(data, default=str))
+        await redis_client.set(key, json.dumps(data, default=str), ex=ttl)
     except redis.RedisError as e:
         logger.warning(f"cache_set: Redis error for key '{key}': {e}")
 

@@ -15,7 +15,7 @@ async def store_url(url: str) -> str:
     client = redis_module.redis_client
     if client:
         try:
-            await client.setex(f"url_cache:{hash_key}", CACHE_TTL, url)
+            await client.set(f"url_cache:{hash_key}", url, ex=CACHE_TTL)
             return hash_key
         except Exception as e:
             logger.warning(f"Failed to store url in redis: {e}")
