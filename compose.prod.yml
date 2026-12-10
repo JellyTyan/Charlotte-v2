@@ -1,0 +1,163 @@
+services:
+  charlotte:
+    container_name: charlotte_bot
+    env_file: .env
+  redis:
+    container_name: charlotte_redis
+    ports:
+    - 127.0.0.1:6379:6379
+  bgutil:
+    container_name: charlotte_bgutil
+    ports:
+    - 127.0.0.1:4416:4416
+  lossless-core:
+    pull_policy: always
+    container_name: charlotte_lossless_core
+    volumes:
+    - type: bind
+      source: ./egress-gateway/secrets/lossless-token
+      target: /run/secrets/egress-token
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ./egress-gateway/secrets/lossless-password
+      target: /run/secrets/egress-password
+      read_only: true
+      bind:
+        create_host_path: false
+    networks:
+    - charlotte-net
+    - egress-proxy
+    environment:
+      EGRESS_GATEWAY_ENABLED: 'true'
+      EGRESS_GATEWAY_API_URL: http://gateway:8088
+      EGRESS_GATEWAY_SOCKS_ADDR: gateway:1088
+      EGRESS_GATEWAY_CLIENT_ID: lossless-core
+      EGRESS_GATEWAY_TOKEN_FILE: /run/secrets/egress-token
+      EGRESS_GATEWAY_PASSWORD_FILE: /run/secrets/egress-password
+  media-core:
+    pull_policy: always
+    container_name: charlotte_media_core
+    volumes:
+    - type: bind
+      source: ./egress-gateway/secrets/media-token
+      target: /run/secrets/egress-token
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ./egress-gateway/secrets/media-password
+      target: /run/secrets/egress-password
+      read_only: true
+      bind:
+        create_host_path: false
+    networks:
+    - charlotte-net
+    - egress-proxy
+    environment:
+      EGRESS_GATEWAY_ENABLED: 'true'
+      EGRESS_GATEWAY_API_URL: http://gateway:8088
+      EGRESS_GATEWAY_SOCKS_ADDR: gateway:1088
+      EGRESS_GATEWAY_CLIENT_ID: media-core
+      EGRESS_GATEWAY_TOKEN_FILE: /run/secrets/egress-token
+      EGRESS_GATEWAY_PASSWORD_FILE: /run/secrets/egress-password
+  postgres:
+    container_name: charlotte_db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+  migrations:
+    container_name: charlotte_migrations
+    env_file: .env
+  telegram-bot-api:
+    image: ${TELEGRAM_BOT_API_IMAGE:-aiogram/telegram-bot-api:latest}
+    pull_policy: always
+    container_name: telegram-bot-api
+    restart: always
+    profiles:
+    - production
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH}
+      TELEGRAM_LOCAL: ${TELEGRAM_LOCAL}
+    volumes:
+    - telegram-bot-api-data:/var/lib/telegram-bot-api
+    - ${STORAGE_HOST_PATH:-./storage}:/app/storage
+    networks:
+    - charlotte-net
+    logging: &id001
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+  pg_backup:
+    image: prodrigestivill/postgres-backup-local
+    container_name: charlotte_db_backup
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      BACKUP_DIR: /backups
+      KEEP_BACKUPS: '7'
+      BACKUP_SCHEDULE: 0 2 * * *
+      COMPRESS_BACKUP: 'true'
+    volumes:
+    - ./backups:/backups
+    networks:
+    - charlotte-net
+    restart: always
+    logging: *id001
+  loki:
+    image: grafana/loki:2.9.0
+    container_name: charlotte_loki
+    restart: unless-stopped
+    command: -config.file=/etc/loki/local-config.yaml -query-scheduler.max-outstanding-requests-per-tenant=4096 -querier.max-outstanding-requests-per-tenant=4096
+    volumes:
+    - loki-data:/loki
+    networks:
+    - charlotte-net
+  promtail:
+    image: grafana/promtail:2.9.0
+    container_name: charlotte_promtail
+    restart: unless-stopped
+    volumes:
+    - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    - /var/run/docker.sock:/var/run/docker.sock:ro
+    - ./promtail-config.yml:/etc/promtail/config.yml:ro
+    command: -config.file=/etc/promtail/config.yml
+    networks:
+    - charlotte-net
+    depends_on:
+    - loki
+  grafana:
+    image: grafana/grafana:10.2.0
+    container_name: charlotte_grafana
+    restart: unless-stopped
+    ports:
+    - 127.0.0.1:3000:3000
+    environment:
+    - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+    volumes:
+    - grafana-data:/var/lib/grafana
+    - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+    - charlotte-net
+    depends_on:
+    - loki
+networks:
+  egress-proxy:
+    external: true
+volumes:
+  postgres-data:
+    name: ${POSTGRES_VOLUME_NAME:-${COMPOSE_PROJECT_NAME}_postgres-data}
+  telegram-bot-api-data: {}
+  loki-data: {}
+  grafana-data: {}

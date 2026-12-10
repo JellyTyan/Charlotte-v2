@@ -1,0 +1,52 @@
+services:
+  charlotte:
+    env_file: .env.dev
+    environment:
+      TELEGRAM_LOCAL: 'false'
+      TELEGRAM_SERVER_URL: https://api.telegram.org
+      TELEGRAM_API_ID: '0'
+      TELEGRAM_API_HASH: dev
+      DATABASE_URL: postgresql+asyncpg://charlotte_dev:charlotte_dev@postgres/charlotte_dev
+      REDIS_URL: redis://redis:6379
+      MEDIA_CORE_URL: http://media-core:9546
+      LOSSLESS_CORE_URL: http://lossless-core:7856
+      MUSIC_REFRESH: 'false'
+      CHARLOTTE_DEV_ENV: ${CHARLOTTE_DEV_ENV:?use --env-file .env.dev}
+    volumes:
+    - ./.dev/storage/temp:/app/storage/temp
+    - ./.dev/logs:/app/logs
+  migrations:
+    env_file: .env.dev
+    environment:
+      TELEGRAM_LOCAL: 'false'
+      TELEGRAM_SERVER_URL: https://api.telegram.org
+      TELEGRAM_API_ID: '0'
+      TELEGRAM_API_HASH: dev
+      DATABASE_URL: postgresql+asyncpg://charlotte_dev:charlotte_dev@postgres/charlotte_dev
+      REDIS_URL: redis://redis:6379
+      MEDIA_CORE_URL: http://media-core:9546
+      LOSSLESS_CORE_URL: http://lossless-core:7856
+      MUSIC_REFRESH: 'false'
+  postgres:
+    image: ${DEV_POSTGRES_IMAGE:-postgres:18-alpine}
+    environment:
+      POSTGRES_USER: charlotte_dev
+      POSTGRES_PASSWORD: charlotte_dev
+      POSTGRES_DB: charlotte_dev
+  media-core:
+    image: ${DEV_MEDIA_CORE_IMAGE:-ghcr.io/jellytyan/media-core:latest}
+    volumes:
+    - ./.dev/storage:/app/storage
+    environment:
+      PORT: '9546'
+      TWITTER_AUTH_TOKEN: ${DEV_AUTH_TOKEN:-}
+      TWITTER_CSRF_TOKEN: ${DEV_CSRF_TOKEN:-}
+      PIXIV_REFRESH_TOKEN: ${DEV_PIXIV_REFRESH_TOKEN:-}
+      EGRESS_GATEWAY_ENABLED: 'false'
+  lossless-core:
+    image: ${DEV_LOSSLESS_CORE_IMAGE:-ghcr.io/jellytyan/lossless-core:latest}
+    volumes:
+    - ./.dev/storage:/app/storage
+    environment:
+      APPLEMUSIC_DEV_TOKEN: ${DEV_APPLEMUSIC_DEV_TOKEN:-}
+      EGRESS_GATEWAY_ENABLED: 'false'

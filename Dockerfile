@@ -5,13 +5,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir uv
+RUN pip install --no-cache-dir uv==0.10.0
 
 WORKDIR /build
 
 COPY pyproject.toml uv.lock ./
 
-RUN uv export --frozen --no-dev --no-emit-project --extra bot -o requirements.txt \
+RUN uv export --locked --no-dev --no-emit-project --extra bot -o requirements.txt \
  && uv pip install --system --no-cache -r requirements.txt
 
 # ── Stage 2: runtime ──────────────────────────────────────────────────────────

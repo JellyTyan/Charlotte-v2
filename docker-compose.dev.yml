@@ -1,0 +1,5 @@
+# Use --env-file .env.dev; never use the production bot token.
+name: charlotte-dev
+include:
+  - path: [compose.base.yml, compose.dev.yml]
+    env_file: .env.dev

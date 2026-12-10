@@ -57,3 +57,4 @@ logs/
 backups/
 storage/temp/
 storage/cookies/
+.dev/

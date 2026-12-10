@@ -176,3 +176,5 @@ egress-gateway/
 secrets/
 deployment.local/
 fleet.local.yaml
+.env.dev
+.dev/
