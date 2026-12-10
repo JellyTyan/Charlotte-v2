@@ -162,13 +162,24 @@ async def retry_video_refunds(bot: Bot):
             logger.exception("Failed to retry video refunds")
 
 
-def start_scheduled_tasks(bot: Bot):
-    """Start all scheduled background tasks"""
-    asyncio.create_task(retry_video_refunds(bot))
-    asyncio.create_task(cleanup_old_statistics())
-    asyncio.create_task(purge_departed_daily())
-    asyncio.create_task(cleanup_old_downloads())
-    asyncio.create_task(cleanup_url_cache())
-    asyncio.create_task(music_refresh_loop(bot))
-    # asyncio.create_task(notify_expired_premium(bot))
-    logger.info("✅ Scheduled tasks started")
+def start_scheduled_tasks(bot: Bot) -> list[asyncio.Task]:
+    """Keep references so shutdown can cancel and join maintenance tasks."""
+    tasks = [
+        asyncio.create_task(retry_video_refunds(bot)),
+        asyncio.create_task(cleanup_old_statistics()),
+        asyncio.create_task(purge_departed_daily()),
+        asyncio.create_task(cleanup_old_downloads()),
+        asyncio.create_task(cleanup_url_cache()),
+        asyncio.create_task(music_refresh_loop(bot)),
+    ]
+    logger.info("Scheduled tasks started")
+    return tasks
+
+
+async def stop_scheduled_tasks(tasks: list[asyncio.Task]) -> None:
+    for task in tasks:
+        task.cancel()
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+    for result in results:
+        if isinstance(result, Exception):
+            logger.error("Scheduled task failed during shutdown: %s", result)

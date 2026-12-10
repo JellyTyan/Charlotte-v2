@@ -43,6 +43,18 @@ async def init_redis():
         media_redis_client = None
         logger.warning(f"Media Redis (db 1) unavailable: {e}")
 
+
+async def close_redis():
+    global redis_client, media_redis_client
+    clients = (redis_client, media_redis_client)
+    redis_client = media_redis_client = None
+    for client in clients:
+        if client is not None:
+            try:
+                await client.aclose()
+            except Exception:
+                logger.exception("Failed to close Redis client")
+
 def orm_to_dict(obj):
     result = {}
     for column in obj.__table__.columns:

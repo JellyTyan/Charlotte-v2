@@ -18,10 +18,10 @@ from middlewares.rate_limiter import RateLimiter
 from modules.inline.handler import inline_router
 from modules.payment.router import payment_router
 from modules.services.router import service_router
-from storage.cache.redis_client import init_redis
+from storage.cache.redis_client import close_redis, init_redis
 from storage.db import database_manager
 from storage.db.crud import sync_historical_donations
-from tasks.scheduled import start_scheduled_tasks
+from tasks.scheduled import start_scheduled_tasks, stop_scheduled_tasks
 from utils.i18n import create_translator_hub
 
 load_dotenv()
@@ -105,26 +105,36 @@ async def main():
     register_error_handler(dp, bot)
     logger.info("✅ Error handler registered")
 
-    logger.info("⏰ Starting scheduled tasks...")
-    start_scheduled_tasks(bot)
-    logger.info("✅ Scheduled tasks started")
-
-    logger.info("📝 Setting default commands...")
-    await set_default_commands(bot)
-    logger.info("✅ Default commands set")
-
     dp.shutdown.register(on_shutdown)
-
-    logger.info("🎉 Bot successfully started and ready to receive messages!")
-    # Keep payment updates; StaleUpdatesMiddleware discards expired messages.
-    await bot.delete_webhook(drop_pending_updates=False)
-    await dp.start_polling(bot)
+    try:
+        logger.info("Setting default commands...")
+        await set_default_commands(bot)
+        # Preserve payments; the stale-update middleware discards old messages.
+        await bot.delete_webhook(drop_pending_updates=False)
+        dp.workflow_data["scheduled_tasks"] = start_scheduled_tasks(bot)
+        logger.info("Bot ready to receive messages")
+        await dp.start_polling(bot)
+    finally:
+        # Also clean up if set_default_commands/delete_webhook/polling startup fails.
+        await on_shutdown(dp)
+        await bot.session.close()
 
 
 async def on_shutdown(dispatcher):
-    core_client: httpx.AsyncClient = dispatcher.workflow_data.get("http_client")
-    if core_client:
-        await core_client.aclose()
+    data = dispatcher.workflow_data
+    if data.get("_shutdown_done", False):
+        return
+    data["_shutdown_done"] = True
+    logger = data["logger"]
+    await stop_scheduled_tasks(data.pop("scheduled_tasks", []))
+    core_client = data.pop("http_client", None)
+    if core_client is not None:
+        try:
+            await core_client.aclose()
+        except Exception:
+            logger.exception("Failed to close core HTTP client")
+    await close_redis()
+    await database_manager.close()
 
 
 if __name__ == "__main__":
