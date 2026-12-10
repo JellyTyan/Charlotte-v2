@@ -4,7 +4,8 @@ from aiogram import Router, F, Bot
 from aiogram.types import LabeledPrice, Message, PreCheckoutQuery
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from storage.db.crud import create_payment_log, get_pending_video_payments, update_payment_status
+from storage.db.crud import create_payment_log
+from modules.payment.refunds import refund_video_payment, recover_video_refunds
 from utils.url_cache import get_url
 
 video_payment_router = Router(name="payment_video")
@@ -62,45 +63,23 @@ async def video_successful_payment(message: Message, bot: Bot, db_session: Async
 
     try:
         parts = payload.split("_")
-        if len(parts) < 4:
-            logger.error(f"Invalid payload format: {payload}")
-            await message.answer("⚠️ Error: Invalid payment data.")
-            await bot.refund_star_payment(
-                message.from_user.id,
-                telegram_payment_charge_id=payment.telegram_payment_charge_id
-            )
-            await update_payment_status(db_session, payment.telegram_payment_charge_id, "refunded")
-            return
-
+        if len(parts) < 4 or parts[3] not in ("0", "1"):
+            raise ValueError("Invalid payment payload")
         url_hash = parts[1]
-        try:
-            target_height = int(parts[2])
-            is_audio_only = parts[3] == "1"
-        except (ValueError, IndexError):
-            logger.error(f"Invalid payload values: {payload}")
-            await message.answer("⚠️ Error: Invalid format data.")
-            await bot.refund_star_payment(
-                message.from_user.id,
-                telegram_payment_charge_id=payment.telegram_payment_charge_id
-            )
-            await update_payment_status(db_session, payment.telegram_payment_charge_id, "refunded")
-            return
-
+        target_height = int(parts[2])
+        is_audio_only = parts[3] == "1"
         url = await get_url(url_hash)
         if not url:
-            logger.error(f"URL expired for hash: {url_hash}")
-            await message.answer("⚠️ Error: Link expired. Please try again.")
-            await bot.refund_star_payment(
-                message.from_user.id,
-                telegram_payment_charge_id=payment.telegram_payment_charge_id
-            )
-            await update_payment_status(db_session, payment.telegram_payment_charge_id, "refunded")
-            return
+            raise ValueError("Payment link expired")
 
-        await message.answer("✅ Thank you for supporting Charlotte! Starting download...")
+        # A failed acknowledgement must not prevent delivery or refund.
+        try:
+            await message.answer("✅ Thank you for supporting Charlotte! Starting download...")
+        except Exception:
+            logger.debug("Payment acknowledgement failed", exc_info=True)
 
         from modules.services.youtube.handler import process_youtube_download, run_background_task
-        
+
         run_background_task(process_youtube_download(
             message=message,
             url=url,
@@ -108,38 +87,20 @@ async def video_successful_payment(message: Message, bot: Bot, db_session: Async
             is_audio_only=is_audio_only,
             user_id=message.from_user.id,
             db_session=db_session,
-            payment_charge_id=payment.telegram_payment_charge_id
+            payment_charge_id=payment.telegram_payment_charge_id,
         ))
-
-    except Exception as e:
-        logger.error(f"Error processing payment payload: {e}")
-        await message.answer("❌ Error processing your request. Refunding...")
+    except Exception:
+        logger.exception("Error processing payment payload")
+        refunded = await refund_video_payment(bot, payment.telegram_payment_charge_id)
         try:
-            await bot.refund_star_payment(
-                message.from_user.id,
-                telegram_payment_charge_id=payment.telegram_payment_charge_id
+            await message.answer(
+                "❌ Download failed. Your payment has been refunded." if refunded
+                else "❌ Download failed. Your refund is pending."
             )
-            await update_payment_status(db_session, payment.telegram_payment_charge_id, "refunded")
-        except Exception as refund_error:
-            logger.error(f"Refund failed: {refund_error}")
+        except Exception:
+            logger.debug("Payment failure notification failed", exc_info=True)
 
 
 async def refund_orphaned_video_payments(bot: Bot, session_factory) -> int:
-    """На старте: оплаты со статусом pending остались от прерванных рестартом загрузок, возвращаем Stars."""
-    refunded = 0
-    async with session_factory() as session:
-        for p in await get_pending_video_payments(session):
-            try:
-                await bot.refund_star_payment(p.user_id, telegram_payment_charge_id=p.telegram_payment_charge_id)
-            except Exception as e:
-                if "ALREADY_REFUNDED" not in str(e):
-                    logger.error(f"Refund of orphaned payment {p.telegram_payment_charge_id} failed: {e}")
-                    continue
-            await update_payment_status(session, p.telegram_payment_charge_id, "refunded")
-            await session.commit()
-            refunded += 1
-            try:
-                await bot.send_message(p.user_id, "❌ The download was interrupted by a bot restart. Your payment has been refunded.")
-            except Exception:
-                logger.debug("best-effort call failed", exc_info=True)
-    return refunded
+    """Only at startup, when no download in this process can still be active."""
+    return await recover_video_refunds(bot, session_factory, include_pending=True)

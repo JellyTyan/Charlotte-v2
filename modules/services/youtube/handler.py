@@ -864,7 +864,34 @@ async def process_youtube_download(
         if default_bot:
             message._bot = default_bot
 
+    from modules.payment.refunds import complete_video_payment, refund_video_payment
+
     send_manager = MediaSender()
+    delivered = False
+
+    async def mark_delivered():
+        nonlocal delivered
+        delivered = True
+        await complete_video_payment(payment_charge_id, db_session)
+
+    delivery_callback = mark_delivered if payment_charge_id else None
+
+    async def settle_failed_payment():
+        if not payment_charge_id or not message.bot:
+            return
+        if delivered:
+            # Telegram already acknowledged delivery; never refund because ancillary work failed.
+            await complete_video_payment(payment_charge_id, db_session)
+            return
+        refunded = await refund_video_payment(message.bot, payment_charge_id)
+        try:
+            await message.answer(
+                (i18n.get("download-failed-refund") if i18n else "❌ Download failed. Your payment has been refunded.")
+                if refunded else "❌ Download failed. Your refund is pending."
+            )
+        except Exception:
+            logger.debug("Refund notification failed", exc_info=True)
+
 
     from storage.db import database_manager
     async with database_manager.async_session() as session:
@@ -893,12 +920,9 @@ async def process_youtube_download(
             if cached:
                 if message.bot:
                     async with _action(bot=message.bot, chat_id=message.chat.id):
-                        await send_manager.send(message, cached, service="youtube", db_session=db_session)
+                        await send_manager.send(message, cached, service="youtube", db_session=db_session, on_delivered=delivery_callback)
                 else:
-                    await send_manager.send(message, cached, service="youtube", db_session=db_session)
-                if payment_charge_id:
-                    from storage.db.crud import update_payment_status
-                    await update_payment_status(db_session, payment_charge_id, "completed")
+                    await send_manager.send(message, cached, service="youtube", db_session=db_session, on_delivered=delivery_callback)
                 await db_session.commit()
                 return
 
@@ -932,6 +956,8 @@ async def process_youtube_download(
                         extra_metadata=extra_metadata
                     )
 
+                if not media_content and payment_charge_id:
+                    raise BotError(code=ErrorCode.SEND_ERROR, message="Core returned no paid media")
                 if media_content:
                     if message.bot:
                         async with _action(bot=message.bot, chat_id=message.chat.id):
@@ -941,6 +967,7 @@ async def process_youtube_download(
                                 service="youtube",
                                 cache_key=cache_key,
                                 db_session=db_session,
+                                on_delivered=delivery_callback,
                             )
                     else:
                         await send_manager.send(
@@ -949,31 +976,16 @@ async def process_youtube_download(
                             service="youtube",
                             cache_key=cache_key,
                             db_session=db_session,
+                            on_delivered=delivery_callback,
                         )
 
-                if payment_charge_id:
-                    from storage.db.crud import update_payment_status
-                    await update_payment_status(db_session, payment_charge_id, "completed")
                 await db_session.commit()
 
             except Exception as e:
                 await db_session.rollback()
                 bot_err = e if isinstance(e, BotError) else BotError(code=ErrorCode.INTERNAL_ERROR, message=str(e), service=Services.YOUTUBE, is_logged=True)
-                await log_download_event(db_session, user_id, Services.YOUTUBE, 'failed_download', error_code=bot_err.code)
-
-                if payment_charge_id and message.bot:
-                    try:
-                        await message.bot.refund_star_payment(user_id, telegram_payment_charge_id=payment_charge_id)
-                        from storage.db.crud import update_payment_status
-                        await update_payment_status(db_session, payment_charge_id, "refunded")
-                        refund_msg = i18n.get("download-failed-refund") if i18n else "❌ Download failed. Your payment has been refunded."
-                        from utils.error_messages import get_error_keyboard
-                        from middlewares.button_owner import register_message_owner
-                        sent = await message.answer(refund_msg, reply_markup=get_error_keyboard(i18n, owner_id=user_id))
-                        if sent:
-                            await register_message_owner(sent, user_id)
-                    except Exception as refund_error:
-                        logger.error(f"Failed to refund payment: {refund_error}")
+                if payment_charge_id:
+                    await settle_failed_payment()
                 else:
                     if bot_err.send_user_message and message.bot:
                         from utils.error_messages import get_i18n_error_message, get_error_keyboard
@@ -988,6 +1000,7 @@ async def process_youtube_download(
                         except Exception as msg_err:
                             logger.error(f"Failed to send error message: {msg_err}")
 
+                await log_download_event(db_session, user_id, Services.YOUTUBE, "failed_download", error_code=bot_err.code)
                 await db_session.commit()
 
                 if bot_err.critical and message.bot:
@@ -1007,9 +1020,14 @@ async def process_youtube_download(
             finally:
                 if http_client is None:
                     await client.aclose()
-        except Exception as outer_e:
+        except asyncio.CancelledError:
             await db_session.rollback()
-            logger.error(f"Outer exception in process_youtube_download: {outer_e}")
+            await settle_failed_payment()
+            raise
+        except Exception:
+            await db_session.rollback()
+            logger.exception("Outer exception in process_youtube_download")
+            await settle_failed_payment()
 
 
 async def process_clip_download(

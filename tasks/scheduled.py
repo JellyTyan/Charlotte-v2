@@ -150,8 +150,21 @@ async def cleanup_url_cache():
 #             logger.error(f"Error in notify_expired_premium task: {e}")
 # 
 # 
+async def retry_video_refunds(bot: Bot):
+    from modules.payment.refunds import recover_video_refunds
+    from storage.db import database_manager
+
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await recover_video_refunds(bot, database_manager.async_session)
+        except Exception:
+            logger.exception("Failed to retry video refunds")
+
+
 def start_scheduled_tasks(bot: Bot):
     """Start all scheduled background tasks"""
+    asyncio.create_task(retry_video_refunds(bot))
     asyncio.create_task(cleanup_old_statistics())
     asyncio.create_task(purge_departed_daily())
     asyncio.create_task(cleanup_old_downloads())

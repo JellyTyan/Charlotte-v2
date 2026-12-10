@@ -6,7 +6,7 @@ import secrets
 import time
 from functools import wraps
 from pathlib import Path
-from typing import List, Optional, Tuple, Union
+from typing import Awaitable, Callable, List, Optional, Tuple, Union
 
 from aiogram import types, Bot
 from aiogram.exceptions import (
@@ -407,6 +407,7 @@ class MediaSender:
         db_session: Optional[AsyncSession] = None,
         cache_key: Optional[str] = None,
         skip_notification: bool = False,
+        on_delivered: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
 
         if not message.bot:
@@ -498,13 +499,20 @@ class MediaSender:
                 # offer a deep link that delivers it in DM instead. Either way it's the chat's setting, not our bug.
                 if "not enough rights" not in str(e.message):
                     raise
-                if not await self._offer_dm(message, content, service):
+                # Paid downloads must deliver here or be refunded; a DM link is not delivery.
+                if on_delivered is not None or not await self._offer_dm(message, content, service):
                     raise BotError(
                         code=ErrorCode.NOT_ALLOWED,
                         message=f"No media rights in chat: {e.message}",
                         service=self._get_service_enum(service) if service else None,
                     ) from e
                 return
+
+            if on_delivered is not None:
+                expected = len(media_items) + len(audio_items) + len(gif_items)
+                if not expected or len(sent_all) != expected:
+                    raise BotError(code=ErrorCode.SEND_ERROR, message="Incomplete paid media delivery")
+                await on_delivered()
 
             if sent_all:
                 from utils.message_context import save_message_context
