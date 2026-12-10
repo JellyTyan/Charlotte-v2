@@ -116,8 +116,8 @@ async def main():
     dp.shutdown.register(on_shutdown)
 
     logger.info("🎉 Bot successfully started and ready to receive messages!")
-    await bot.delete_webhook(drop_pending_updates=True)
-    await dp.start_polling(bot, skip_updates=True)
+    await bot.delete_webhook(drop_pending_updates=False)
+    await dp.start_polling(bot)
 
 
 async def on_shutdown(dispatcher):
