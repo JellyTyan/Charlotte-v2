@@ -93,7 +93,7 @@ services:
         max-size: 10m
         max-file: '5'
   pg_backup:
-    image: prodrigestivill/postgres-backup-local
+    image: ${POSTGRES_BACKUP_IMAGE:-prodrigestivill/postgres-backup-local:18}
     container_name: charlotte_db_backup
     depends_on:
       postgres:
@@ -105,9 +105,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
       BACKUP_DIR: /backups
-      KEEP_BACKUPS: '7'
-      BACKUP_SCHEDULE: 0 2 * * *
-      COMPRESS_BACKUP: 'true'
+      BACKUP_KEEP_DAYS: '7'
+      BACKUP_KEEP_WEEKS: '4'
+      BACKUP_KEEP_MONTHS: '6'
+      SCHEDULE: 0 2 * * *
+      POSTGRES_EXTRA_OPTS: -Z1
     volumes:
     - ./backups:/backups
     networks:

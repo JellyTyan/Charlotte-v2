@@ -28,7 +28,7 @@ services:
       LOSSLESS_CORE_URL: http://lossless-core:7856
       MUSIC_REFRESH: 'false'
   postgres:
-    image: ${DEV_POSTGRES_IMAGE:-postgres:18-alpine}
+    image: ${DEV_POSTGRES_IMAGE:-postgres:18.7-alpine}
     environment:
       POSTGRES_USER: charlotte_dev
       POSTGRES_PASSWORD: charlotte_dev
