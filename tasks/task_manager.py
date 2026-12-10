@@ -59,8 +59,6 @@ def handle_task_result(result_data: dict, url: str, service: Services) -> dict:
 
     if status in ("completed", "success", "done"):
         return result_data.get("data", result_data)
-    elif "items" in result_data:
-        return result_data
     elif status == "failed":
         raise_media_core_error(result_data, url, service)
     elif status == "cancelled":
@@ -72,6 +70,8 @@ def handle_task_result(result_data: dict, url: str, service: Services) -> dict:
             is_logged=False,
             critical=False,
         )
+    elif "items" in result_data:
+        return result_data
     else:
         raise BotError(
             code=ErrorCode.INTERNAL_ERROR,
@@ -150,8 +150,10 @@ async def wait_for_media_task(
             try:
                 raw_res = await c.get(f"{result_prefix}{task_id}")
                 if raw_res:
-                    data = json.loads(raw_res) if isinstance(raw_res, str) else raw_res
+                    data = json.loads(raw_res) if isinstance(raw_res, (str, bytes, bytearray)) else raw_res
                     return handle_task_result(data, url, service)
+            except BotError:
+                raise
             except Exception as e:
                 logger.debug(f"Redis get error for task {task_id}: {e}")
 
