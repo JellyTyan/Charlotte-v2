@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from utils import delete_files, translate_text, safe_truncate_html
 from models.media import MediaContent, MediaType
+from utils.media_paths import checked_media_path, validate_media_items
 from models.errors import BotError, ErrorCode
 from storage.db.crud import (
     get_user_settings,
@@ -186,13 +187,13 @@ class MediaSender:
             return cache_id
 
         if not as_document:
-            if item.optimized_path and os.path.isfile(os.path.abspath(item.optimized_path)):
-                return types.FSInputFile(os.path.abspath(item.optimized_path))
+            if item.optimized_path and os.path.isfile(checked_media_path(item.optimized_path)):
+                return types.FSInputFile(checked_media_path(item.optimized_path))
             if getattr(item, "optimized_content", None) and item.filename:
                 return types.BufferedInputFile(item.optimized_content, item.filename)
 
         if item.path:
-            abs_path = os.path.abspath(item.path)
+            abs_path = checked_media_path(item.path)
             if not os.path.isfile(abs_path):
                 raise BotError(
                     code=ErrorCode.INTERNAL_ERROR,
@@ -212,7 +213,7 @@ class MediaSender:
         """Возвращает обложку, если файл действительно существует на диске"""
         if not cover_path:
             return None
-        abs_path = os.path.abspath(cover_path)
+        abs_path = checked_media_path(cover_path)
         if not os.path.isfile(abs_path):
             return None
         return types.FSInputFile(abs_path)
@@ -261,6 +262,7 @@ class MediaSender:
     async def _dump_media_to_cache_channel(
         self, bot: Bot, content: List[MediaContent]
     ) -> bool:
+        validate_media_items(content)
         dump_channel_id = Config.instance().DUMP_CHANNEL_ID
         if not dump_channel_id:
             return False
@@ -382,7 +384,7 @@ class MediaSender:
                                 bot,
                                 "send_document",
                                 chat_id=dump_channel_id,
-                                document=types.FSInputFile(cover_to_dump),
+                                document=types.FSInputFile(checked_media_path(cover_to_dump)),
                                 disable_notification=True,
                             )
                             item.full_cover_file_id = msg.document.file_id
@@ -428,6 +430,8 @@ class MediaSender:
                     self._files_to_cleanup.append(item.cover)
                 if item.full_cover:
                     self._files_to_cleanup.append(item.full_cover)
+
+            validate_media_items(content)
 
             # 2. Парсим медиа
             media_items, audio_items, gif_items, caption = self._parse_media(content)
