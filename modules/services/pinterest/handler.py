@@ -57,6 +57,7 @@ async def pinterest_handler(message: Message, db_session: AsyncSession, http_cli
             "sponsor": False,
             "nsfw": False,
         }
+        await db_session.commit()  # Release the DB connection before core I/O.
         metadata = await task_manager.run_media_download(
             user_id=user_id,
             url=resolved_url,

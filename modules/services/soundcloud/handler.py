@@ -81,6 +81,7 @@ async def process_track(
         "url": original_url,
     }
     async with ChatActionSender.record_voice(bot=message.bot, chat_id=message.chat.id):
+        await db_session.commit()  # Release the DB connection before core I/O.
         track_data = await task_manager.run_media_download(
             user_id=user_id,
             url=original_url,
@@ -135,6 +136,7 @@ async def soundcloud_handler(
     )
 
     async with ChatActionSender.choose_sticker(bot=message.bot, chat_id=chat_id):
+        await db_session.commit()  # Release the DB connection before core I/O.
         response = await http_client.post(
             "http://lossless-core:7856/metadata", json={"url": url}
         )

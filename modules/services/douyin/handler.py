@@ -62,6 +62,7 @@ async def douyin_handler(message: Message, db_session: AsyncSession, http_client
             "sponsor": sponsor,
             "nsfw": False,
         }
+        await db_session.commit()  # Release the DB connection before core I/O.
         metadata = await task_manager.run_media_download(
             user_id=user_id,
             url=url,

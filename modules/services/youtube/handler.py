@@ -443,6 +443,7 @@ async def youtube_handler(
 
     async with ChatActionSender.choose_sticker(bot=message.bot, chat_id=chat_id):
         try:
+            await db_session.commit()  # Release the DB connection before core I/O.
             metadata = await get_youtube_metadata(http_client, url)
         except BotError as e:
             # media-core unreachable / 5xx: offer the formats we already have in cache

@@ -432,6 +432,10 @@ class MediaSender:
             # 2. Парсим медиа
             media_items, audio_items, gif_items, caption = self._parse_media(content)
 
+            # The caller may have read cache/settings; never hold that transaction during upload.
+            if db_session is not None:
+                await db_session.commit()
+
             # 3. Дамп в кэш-канал
             # the dump can take tens of seconds, keep the "uploading" indicator alive meanwhile
             if audio_items and not media_items:
@@ -465,6 +469,10 @@ class MediaSender:
                 user_settings = await get_user_settings(db_session, message.from_user.id)
                 if user_settings:
                     show_ad = user_settings.profile.bot_sign
+
+            # Cache writes and settings reads must finish before the Telegram upload.
+            if db_session is not None:
+                await db_session.commit()
 
             logger.info(
                 f"Sending to {message.chat.id}: {len(media_items)} media, {len(audio_items)} audio, {len(gif_items)} gif"

@@ -38,6 +38,7 @@ async def bot_can_post(event: Message, session: AsyncSession) -> bool:
     cached = await cache_get(f"bot_can_post:{event.chat.id}")
     if cached is not None:
         return cached["ok"]
+    await session.commit()  # Do not keep the settings read transaction during Telegram I/O.
     try:
         me = await event.bot.me()
         member = await event.bot.get_chat_member(event.chat.id, me.id)
@@ -65,6 +66,7 @@ class ServiceBlockMiddleware(BaseMiddleware):
             # Blocked globally by the admin: tell the user, otherwise the bot looks broken
             global_settings = await get_global_settings(session)
             if service in global_settings.get("blocked_services", []):
+                await session.commit()
                 i18n = data.get("i18n")
                 if i18n:
                     await event.reply(i18n.get("service-disabled"))
@@ -78,6 +80,8 @@ class ServiceBlockMiddleware(BaseMiddleware):
                     return
             elif event.from_user:
                 settings = await get_user_settings(session, event.from_user.id)
+
+            await session.commit()
 
             # "links in text" off: react only to messages that are just a link
             if settings and not settings.profile.detect_links_anywhere and len(event.text.split()) > 1:

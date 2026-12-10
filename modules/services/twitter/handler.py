@@ -72,6 +72,7 @@ async def twitter_handler(
             "sponsor": sponsor,
             "nsfw": allow_nsfw,
         }
+        await db_session.commit()  # Release the DB connection before core I/O.
         metadata = await task_manager.run_media_download(
             user_id=user_id,
             url=url,
