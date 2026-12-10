@@ -40,6 +40,33 @@ jobs:
           docker compose version
           python scripts/check-compose-config.py
           docker run --rm -v "$PWD/alloy/config.alloy:/etc/alloy/config.alloy:ro" grafana/alloy:v1.22.0 validate /etc/alloy/config.alloy
+  postgres-concurrency:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_USER: charlotte_test
+          POSTGRES_PASSWORD: charlotte_test
+          POSTGRES_DB: charlotte_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U charlotte_test -d charlotte_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql+asyncpg://charlotte_test:charlotte_test@127.0.0.1:5432/charlotte_test
+      CHARLOTTE_TEST_DATABASE_URL: postgresql+asyncpg://charlotte_test:charlotte_test@127.0.0.1:5432/charlotte_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install uv==0.10.0
+      - run: uv sync --locked --extra bot
+      - run: uv run --locked --extra bot python -m unittest discover -s tests -p test_stage2_postgres.py -v
   postgres-upgrade:
     runs-on: ubuntu-latest
     strategy:
