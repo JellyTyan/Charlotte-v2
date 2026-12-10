@@ -116,6 +116,7 @@ async def main():
     dp.shutdown.register(on_shutdown)
 
     logger.info("🎉 Bot successfully started and ready to receive messages!")
+    # Keep payment updates; StaleUpdatesMiddleware discards expired messages.
     await bot.delete_webhook(drop_pending_updates=False)
     await dp.start_polling(bot)
 

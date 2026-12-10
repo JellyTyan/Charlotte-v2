@@ -9,6 +9,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.fsm.storage.redis import DefaultKeyBuilder, RedisStorage
 
 from core.config import Config
+from middlewares.stale_updates import StaleUpdatesMiddleware
 
 bot: Bot | None = None
 dp: Dispatcher | None = None
@@ -42,4 +43,9 @@ def create_bot_and_dispatcher(config: Config) -> tuple[Bot, Dispatcher]:
     )
 
     dp = Dispatcher(storage=storage)
+    # Drop expired messages before FSM reads state from Redis. Keep aiogram's
+    # error and user-context middlewares in their original order.
+    dp.update.outer_middleware.unregister(dp.fsm)
+    dp.update.outer_middleware(StaleUpdatesMiddleware(config.UPDATE_MAX_AGE_SECONDS))
+    dp.update.outer_middleware(dp.fsm)
     return bot, dp

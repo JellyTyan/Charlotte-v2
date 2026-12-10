@@ -1,4 +1,5 @@
 """Global Bot Configuration"""
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Config(BaseSettings):
@@ -12,6 +13,7 @@ class Config(BaseSettings):
     TELEGRAM_SERVER_URL: str
     LOSSLESS_CORE_URL: str
     MEDIA_CORE_URL: str
+    UPDATE_MAX_AGE_SECONDS: int = Field(default=60, gt=0)
     MUSIC_REFRESH: bool = False  # tasks/music_refresh.py: slowly re-download all cached tracks
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
