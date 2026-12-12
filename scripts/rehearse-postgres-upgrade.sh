@@ -2,7 +2,7 @@
 # Disposable PostgreSQL clusters and synthetic data only. Never uses production Compose.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-old_image=${1:-postgres:17.12-alpine}
+old_image=${1:-postgres:15.20-alpine}
 new_image=${2:-postgres:18.7-alpine}
 command -v docker >/dev/null
 prefix="charlotte-pg-rehearsal-$$-$(date +%s)"

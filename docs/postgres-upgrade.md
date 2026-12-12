@@ -18,7 +18,7 @@ migration can create an empty cluster or fail to start. Never use `down -v`,
 ## Disposable synthetic rehearsal
 
 ```sh
-./scripts/rehearse-postgres-upgrade.sh postgres:17.12-alpine postgres:18.7-alpine
+./scripts/rehearse-postgres-upgrade.sh postgres:15.20-alpine postgres:18.7-alpine
 # Optional future major release; not the production default:
 ./scripts/rehearse-postgres-upgrade.sh postgres:18.7-alpine postgres:19.0-alpine
 ```
