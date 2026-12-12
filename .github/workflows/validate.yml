@@ -37,16 +37,17 @@ jobs:
           cp .env.dev.example .env.dev
           mkdir -p egress-gateway/secrets
           touch egress-gateway/secrets/{media-token,media-password,lossless-token,lossless-password}
-          mkdir -p secrets
-          printf '123:fake\n' > secrets/alert-bot-token
-          printf '12345678\n' > secrets/alert-chat-id
-          printf 'fixture\n' > secrets/pg-metrics-password
+          mkdir -p ../charlotte-monitoring-secrets
+          printf '123:fake\n' > ../charlotte-monitoring-secrets/alert-bot-token
+          printf '12345678\n' > ../charlotte-monitoring-secrets/alert-chat-id
+          printf 'fixture\n' > ../charlotte-monitoring-secrets/pg-metrics-password
           docker compose version
           python scripts/check-compose-config.py
           docker run --rm -v "$PWD/alloy/config.alloy:/etc/alloy/config.alloy:ro" grafana/alloy:v1.22.1 validate /etc/alloy/config.alloy
           docker run --rm --entrypoint /bin/promtool -v "$PWD/prometheus:/etc/prometheus:ro" prom/prometheus:v3.13.7 check config /etc/prometheus/prometheus.yml
           docker run --rm --entrypoint /bin/promtool -v "$PWD/prometheus:/etc/prometheus:ro" prom/prometheus:v3.13.7 check rules /etc/prometheus/alerts.yml
-          docker run --rm --entrypoint /bin/amtool -v "$PWD/alertmanager:/etc/alertmanager:ro" -v "$PWD/secrets/alert-bot-token:/run/secrets/alert_bot_token:ro" -v "$PWD/secrets/alert-chat-id:/run/secrets/alert_chat_id:ro" prom/alertmanager:v0.35.1 check-config /etc/alertmanager/alertmanager.yml
+          docker run --rm --entrypoint /bin/promtool -w /etc/prometheus -v "$PWD/prometheus:/etc/prometheus:ro" prom/prometheus:v3.13.7 test rules rules-test.yml
+          docker run --rm --entrypoint /bin/amtool -v "$PWD/alertmanager:/etc/alertmanager:ro" -v "$PWD/../charlotte-monitoring-secrets/alert-bot-token:/run/secrets/alert_bot_token:ro" -v "$PWD/../charlotte-monitoring-secrets/alert-chat-id:/run/secrets/alert_chat_id:ro" prom/alertmanager:v0.35.1 check-config /etc/alertmanager/alertmanager.yml
   postgres-concurrency:
     runs-on: ubuntu-latest
     services:

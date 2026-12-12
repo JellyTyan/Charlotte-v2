@@ -34,3 +34,5 @@ Prometheus rules identify a missing scrape, sustained queue saturation, pool ove
 ## Remaining Stage 3 work
 
 Native media-core/lossless-core and gateway metrics need their actual source/API contracts; don't assume `/metrics` exists. Host/container CPU, memory, disk and network exporters, full PostgreSQL/Valkey server metrics, alert delivery, actual load testing, Grafana/Loki persistent-data migrations, and pinning verified core/Telegram image versions are separate follow-ups. This patch does not change existing Loki/Grafana versions, gateway contracts, storage volumes or paid business logic. It does not claim database migration or production runtime verification.
+
+Stage 3 continuation: [extended monitoring](stage3-extended.md), [native metrics contract](core-metrics-contract.md), and [monitoring upgrade rehearsal](monitoring-upgrade.md).

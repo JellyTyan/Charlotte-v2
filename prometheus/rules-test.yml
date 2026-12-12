@@ -1,0 +1,31 @@
+rule_files:
+  - alerts.yml
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'up{job="media-core",instance="media-core:9108"}'
+        values: '0x8'
+      - series: 'up{job="charlotte",instance="charlotte:9108"}'
+        values: '1x8'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: CharlotteNativeTargetDown
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: CharlotteNativeTargetDown
+        exp_alerts:
+          - exp_labels:
+              job: media-core
+              instance: media-core:9108
+              severity: critical
+            exp_annotations:
+              summary: Native metrics target media-core unavailable
+  - interval: 30s
+    input_series:
+      - series: 'up{job="charlotte",instance="charlotte:9108"}'
+        values: '1x8'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: CharlotteNativeTargetDown
+        exp_alerts: []

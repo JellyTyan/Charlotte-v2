@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: ./scripts/rehearse-monitoring-upgrade.sh loki grafana/loki:2.9.0 grafana/loki:3.7.10
+      - run: ./scripts/rehearse-monitoring-upgrade.sh loki grafana/loki:2.9.0 grafana/loki:3.7.11
   grafana:
     runs-on: ubuntu-latest
     timeout-minutes: 20

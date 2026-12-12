@@ -167,7 +167,7 @@ services:
     logging: *id001
   # Optional Linux host collectors. Do not enable on untrusted or rootless hosts.
   cadvisor:
-    image: ${CADVISOR_IMAGE:-ghcr.io/google/cadvisor:0.60.6}
+    image: ${CADVISOR_IMAGE:-ghcr.io/google/cadvisor:v0.60.6}
     profiles: [host-metrics]
     restart: unless-stopped
     privileged: true
@@ -199,7 +199,7 @@ services:
       - --collector.filesystem
       - --collector.loadavg
       - --collector.diskstats
-      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($|/)
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($$|/)
     volumes:
       - /:/host:ro,rslave
     networks: [charlotte-net]
@@ -275,8 +275,8 @@ volumes:
   alertmanager-data: {}
 secrets:
   pg_metrics_password:
-    file: ${PG_METRICS_PASSWORD_FILE:-./secrets/pg-metrics-password}
+    file: ${PG_METRICS_PASSWORD_FILE:-../charlotte-monitoring-secrets/pg-metrics-password}
   alert_bot_token:
-    file: ${ALERT_BOT_TOKEN_FILE:-./secrets/alert-bot-token}
+    file: ${ALERT_BOT_TOKEN_FILE:-../charlotte-monitoring-secrets/alert-bot-token}
   alert_chat_id:
-    file: ${ALERT_CHAT_ID_FILE:-./secrets/alert-chat-id}
+    file: ${ALERT_CHAT_ID_FILE:-../charlotte-monitoring-secrets/alert-chat-id}
