@@ -1,0 +1,4 @@
+# Alternative production entrypoint after provisioning the external metrics network.
+include:
+  - path: [compose.base.yml, compose.prod.yml, compose.gateway-metrics.yml]
+    env_file: .env

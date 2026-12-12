@@ -57,3 +57,26 @@ groups:
           severity: warning
         annotations:
           summary: Repeated Telegram flood waits
+  - name: native-core-gateway
+    rules:
+      - alert: CharlotteNativeTargetDown
+        expr: up{job=~"media-core|lossless-core|egress-gateway"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Native metrics target {{ $labels.job }} unavailable
+      - alert: CharlotteNativeCoreTechnicalErrors
+        expr: sum by (job) (increase({__name__=~"(media_core|lossless_core)_task_errors_total",error=~"internal_error|gateway_unavailable|result_publish_failed|timeout"}[10m])) >= 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Repeated technical errors in {{ $labels.job }}
+      - alert: CharlotteGatewayDialFailures
+        expr: sum(increase(egress_gateway_connections_opened_total{outcome=~"error|timeout"}[5m])) >= 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Repeated egress gateway connection failures

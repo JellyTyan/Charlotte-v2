@@ -11,3 +11,18 @@ scrape_configs:
   - job_name: charlotte
     static_configs:
       - targets: ['charlotte:9108']
+  - job_name: media-core
+    sample_limit: 12000
+    label_limit: 20
+    file_sd_configs:
+      - files: ['/etc/prometheus/targets/media-core*.json']
+  - job_name: lossless-core
+    sample_limit: 12000
+    label_limit: 20
+    file_sd_configs:
+      - files: ['/etc/prometheus/targets/lossless-core*.json']
+  - job_name: egress-gateway
+    sample_limit: 12000
+    label_limit: 20
+    file_sd_configs:
+      - files: ['/etc/prometheus/targets/egress-gateway*.json']
