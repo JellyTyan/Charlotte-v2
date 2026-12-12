@@ -49,6 +49,20 @@ def main():
     for service in ("prometheus", "charlotte"):
         check(not prod["services"][service].get("ports"), f"{service} publishes ports")
     check("prometheus-data" in prod["volumes"], "Prometheus data is not persisted")
+    optional = {"cadvisor", "node-exporter", "postgres-exporter", "redis-exporter", "alertmanager"}
+    # Compose config may include inactive profiles depending on version. Verify profiles, not exclusion alone.
+    full = config("--env-file", ".env", "-p", "charlotte-prod-check", "--profile", "*")
+    for service in optional:
+        svc = full["services"][service]
+        check(svc.get("profiles"), f"{service} starts without an explicit profile")
+        check(not svc.get("ports"), f"{service} publishes ports")
+        check(service not in dev["services"], f"{service} in dev")
+    gateway = config("--env-file", ".env", "-p", "charlotte-prod-check", "-f", "docker-compose.gateway-metrics.yml", "--profile", "production")
+    check("charlotte-gateway-metrics" in gateway["services"]["prometheus"]["networks"], "Gateway metrics network not connected")
+    check("charlotte-net" in gateway["services"]["prometheus"]["networks"], "Charlotte metrics network lost")
+    check("egress-proxy" not in gateway["services"]["prometheus"]["networks"], "Prometheus attached to proxy network")
+    for service in ("media-core", "lossless-core"):
+        check(str(dev["services"][service]["environment"]["METRICS_ENABLED"]).lower() == "false", "Dev native metrics enabled")
     print("Resolved dev/prod Compose contract passed")
 
 

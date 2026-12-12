@@ -43,6 +43,7 @@ services:
       TWITTER_AUTH_TOKEN: ${DEV_AUTH_TOKEN:-}
       TWITTER_CSRF_TOKEN: ${DEV_CSRF_TOKEN:-}
       PIXIV_REFRESH_TOKEN: ${DEV_PIXIV_REFRESH_TOKEN:-}
+      METRICS_ENABLED: 'false'
       EGRESS_GATEWAY_ENABLED: 'false'
   lossless-core:
     image: ${DEV_LOSSLESS_CORE_IMAGE:-ghcr.io/jellytyan/lossless-core:latest}
@@ -50,4 +51,5 @@ services:
     - ./.dev/storage:/app/storage
     environment:
       APPLEMUSIC_DEV_TOKEN: ${DEV_APPLEMUSIC_DEV_TOKEN:-}
+      METRICS_ENABLED: 'false'
       EGRESS_GATEWAY_ENABLED: 'false'

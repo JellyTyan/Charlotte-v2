@@ -80,3 +80,40 @@ groups:
           severity: warning
         annotations:
           summary: Repeated egress gateway connection failures
+  - name: infrastructure
+    rules:
+      - alert: CharlotteExporterUnavailable
+        expr: up{job=~"cadvisor|node|postgres|valkey|alertmanager"} == 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: Monitoring target {{ $labels.job }} unavailable
+      - alert: CharlotteHostMemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Host available memory below 10 percent
+      - alert: CharlotteHostDiskLow
+        expr: node_filesystem_avail_bytes{fstype!~"tmpfs|devtmpfs|overlay|squashfs",mountpoint="/"} / node_filesystem_size_bytes{fstype!~"tmpfs|devtmpfs|overlay|squashfs",mountpoint="/"} < 0.10
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: Host root filesystem available space below 10 percent
+      - alert: CharlottePostgresExporterProbeFailed
+        expr: pg_up == 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: PostgreSQL exporter cannot connect to database
+      - alert: CharlotteValkeyExporterProbeFailed
+        expr: redis_up == 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: Valkey exporter cannot connect

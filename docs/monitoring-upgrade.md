@@ -7,7 +7,7 @@ retained in this commit; they are old and need a separate, staged upgrade.
 1. Back up Loki and Grafana volumes consistently while their writers are stopped;
    export dashboards and save existing config. Record images/digests.
 2. Before starting Alloy, validate its config:
-   `docker run --rm -v "$PWD/alloy/config.alloy:/etc/alloy/config.alloy:ro" grafana/alloy:v1.22.0 validate /etc/alloy/config.alloy`.
+   `docker run --rm -v "$PWD/alloy/config.alloy:/etc/alloy/config.alloy:ro" grafana/alloy:v1.22.1 validate /etc/alloy/config.alloy`.
 3. Stop the old collector: `docker stop charlotte_promtail` (if present).
    Start Alloy with `docker compose --profile production up -d alloy`.
    Check logs and Grafana Explore `{container="charlotte_bot"}`; confirm
