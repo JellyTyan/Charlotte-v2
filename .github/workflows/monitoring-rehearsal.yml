@@ -1,0 +1,18 @@
+name: Monitoring upgrade rehearsal
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  loki:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/rehearse-monitoring-upgrade.sh loki grafana/loki:2.9.0 grafana/loki:3.7.10
+  grafana:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/rehearse-monitoring-upgrade.sh grafana grafana/grafana:10.2.0 grafana/grafana:13.4.0

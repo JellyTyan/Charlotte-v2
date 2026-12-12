@@ -40,7 +40,7 @@ logs and verify the actual version, row counts, extension state and application
 queries. Run `docker compose run --rm migrations` before starting the bot.
 If the old database is not 18.x, do not follow this minor procedure.
 
-## Production major upgrade (e.g. 17 -> 18)
+## Production major upgrade (e.g. 15 -> 18)
 
 1. Rehearse on a **copy of a recent backup** in an isolated private staging
    network. Never start the Telegram bot with production credentials in staging.

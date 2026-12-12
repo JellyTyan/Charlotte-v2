@@ -1,0 +1,28 @@
+# Loki 3.x rehearsal config, compatible with the stock 2.9.0 Docker image layout.
+# NOT the live config until reviewed against the actual running Loki schema.
+auth_enabled: false
+server:
+  http_listen_port: 3100
+common:
+  path_prefix: /loki
+  replication_factor: 1
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  ring:
+    kvstore:
+      store: inmemory
+schema_config:
+  configs:
+    - from: '2020-10-24'
+      store: boltdb-shipper
+      object_store: filesystem
+      schema: v11
+      index:
+        prefix: index_
+        period: 24h
+limits_config:
+  allow_structured_metadata: false
+analytics:
+  reporting_enabled: false
