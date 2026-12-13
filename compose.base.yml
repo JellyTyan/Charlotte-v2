@@ -65,6 +65,8 @@ services:
       YOUTUBE_ENGINE: ${YOUTUBE_ENGINE:-}
       YOUTUBE_IMPERSONATE: ${YOUTUBE_IMPERSONATE:-}
       EGRESS_GATEWAY_ENABLED: 'false'
+      METRICS_ENABLED: "true"
+      METRICS_ADDR: "0.0.0.0:9108"
     networks:
     - charlotte-net
     deploy:
@@ -92,6 +94,8 @@ services:
       INSTAGRAM_ACCOUNT_HOURLY_LIMIT: ${INSTAGRAM_ACCOUNT_HOURLY_LIMIT:-20}
       INSTAGRAM_SPONSOR_RESERVE: ${INSTAGRAM_SPONSOR_RESERVE:-5}
       INSTAGRAM_ACCOUNT_CHECK_INTERVAL: ${INSTAGRAM_ACCOUNT_CHECK_INTERVAL:-0}
+      METRICS_ENABLED: "true"
+      METRICS_ADDR: "0.0.0.0:9108"
     networks:
     - charlotte-net
     deploy:
