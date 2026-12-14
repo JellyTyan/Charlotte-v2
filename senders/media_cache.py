@@ -1,0 +1,240 @@
+"""Dump-channel uploads and persistence of reusable Telegram file IDs."""
+import asyncio
+import logging
+from typing import List, Optional
+
+from aiogram import Bot, types
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.config import Config
+from models.media import MediaContent, MediaType
+from models.media_cache import MediaCacheDTO, CacheMetadata, CacheItemMetadata
+from storage.db.repositories.media import get_media_cache, upsert_media_cache
+from utils.media_paths import checked_media_path, validate_media_items
+from senders.media_files import get_input_media, get_thumb
+from senders.telegram_sender import TelegramSender
+
+logger = logging.getLogger("senders.media_sender")
+
+
+class MediaCache:
+    def __init__(self, telegram: TelegramSender):
+        self._telegram = telegram
+        self._dump_lock = asyncio.Lock()
+
+    async def dump(
+        self, bot: Bot, content: List[MediaContent]
+    ) -> bool:
+        validate_media_items(content)
+        dump_channel_id = Config.instance().DUMP_CHANNEL_ID
+        if not dump_channel_id:
+            return False
+
+        async with self._dump_lock:
+            for item in content:
+                if not item.path and not item.content:
+                    continue
+
+                try:
+                    media_standard = get_input_media(item, as_document=False)
+                    media_document = get_input_media(item, as_document=True)
+                    thumb = get_thumb(item.cover)
+
+                    # 1. Дамп стандартного формата (Photo/Video/Audio/Animation)
+                    if not item.telegram_file_id:
+                        if item.type == MediaType.PHOTO:
+                            msg = await self._telegram.safe_send(
+                                bot,
+                                "send_photo",
+                                chat_id=dump_channel_id,
+                                photo=media_standard,
+                                disable_notification=True,
+                            )
+                            if msg.photo:
+                                item.telegram_file_id = msg.photo[-1].file_id
+                            elif msg.document:
+                                item.telegram_document_file_id = msg.document.file_id
+
+                        elif item.type == MediaType.VIDEO:
+                            msg = await self._telegram.safe_send(
+                                bot,
+                                "send_video",
+                                chat_id=dump_channel_id,
+                                video=media_standard,
+                                thumbnail=thumb,
+                                width=item.width,
+                                height=item.height,
+                                duration=item.duration,
+                                disable_notification=True,
+                                supports_streaming=True,
+                            )
+                            if msg.video:
+                                item.telegram_file_id = msg.video.file_id
+                                if msg.video.thumbnail:
+                                    item.cover_file_id = msg.video.thumbnail.file_id
+                            elif msg.document:
+                                item.telegram_document_file_id = msg.document.file_id
+
+                        elif item.type == MediaType.AUDIO:
+                            msg = await self._telegram.safe_send(
+                                bot,
+                                "send_audio",
+                                chat_id=dump_channel_id,
+                                audio=media_standard,
+                                thumbnail=thumb,
+                                title=item.title,
+                                performer=item.performer,
+                                duration=item.duration,
+                                disable_notification=True,
+                            )
+                            if msg.audio:
+                                item.telegram_file_id = msg.audio.file_id
+                                if msg.audio.thumbnail:
+                                    item.cover_file_id = msg.audio.thumbnail.file_id
+                            elif msg.document:
+                                item.telegram_document_file_id = msg.document.file_id
+
+                        elif item.type == MediaType.GIF:
+                            msg = await self._telegram.safe_send(
+                                bot,
+                                "send_animation",
+                                chat_id=dump_channel_id,
+                                animation=media_standard,
+                                thumbnail=thumb,
+                                width=item.width,
+                                height=item.height,
+                                duration=item.duration,
+                                disable_notification=True,
+                            )
+                            if msg.animation:
+                                item.telegram_file_id = msg.animation.file_id
+                                if msg.animation.thumbnail:
+                                    item.cover_file_id = msg.animation.thumbnail.file_id
+                            elif msg.document:
+                                item.telegram_document_file_id = msg.document.file_id
+
+                        await asyncio.sleep(0.5)  # Пауза для стабильности дампа
+
+                    # 2. Дамп в виде документа (Raw файл)
+                    if (
+                        not item.telegram_document_file_id
+                        and item.type != MediaType.AUDIO
+                    ):
+                        msg = await self._telegram.safe_send(
+                            bot,
+                            "send_document",
+                            chat_id=dump_channel_id,
+                            document=media_document,
+                            thumbnail=thumb,
+                            disable_notification=True,
+                            disable_content_type_detection=True,
+                        )
+                        if msg.document:
+                            item.telegram_document_file_id = msg.document.file_id
+                            if msg.document.thumbnail and not getattr(
+                                item, "cover_file_id", None
+                            ):
+                                item.cover_file_id = msg.document.thumbnail.file_id
+                        elif msg.photo:
+                            item.telegram_document_file_id = msg.photo[-1].file_id
+                        await asyncio.sleep(0.5)
+
+                    # 3. Дамп Full Cover для Аудио
+                    if item.type == MediaType.AUDIO and not item.full_cover_file_id:
+                        cover_to_dump = item.full_cover or item.cover
+                        if cover_to_dump:
+                            msg = await self._telegram.safe_send(
+                                bot,
+                                "send_document",
+                                chat_id=dump_channel_id,
+                                document=types.FSInputFile(checked_media_path(cover_to_dump)),
+                                disable_notification=True,
+                            )
+                            item.full_cover_file_id = msg.document.file_id
+                            await asyncio.sleep(0.5)
+
+                except Exception as e:
+                    logger.error(f"Failed to dump media to cache channel: {e}")
+                    return False
+
+        return True
+
+
+    async def save(
+        self,
+        content: List[MediaContent],
+        cache_key: str,
+        service: str,
+        caption: Optional[str],
+        db_session: AsyncSession,
+    ) -> None:
+        if not content:
+            return
+
+        try:
+            existing = await get_media_cache(db_session, cache_key)
+            existing_data: CacheMetadata = (
+                existing.data if existing else CacheMetadata()
+            )
+
+            if len(content) == 1:
+                item = content[0]
+                dto = MediaCacheDTO(
+                    cache_key=cache_key,
+                    platform=service,
+                    media_type=item.type.value,
+                    telegram_file_id=item.telegram_file_id
+                    or (existing.telegram_file_id if existing else None),
+                    telegram_document_file_id=item.telegram_document_file_id
+                    or (existing.telegram_document_file_id if existing else None),
+                    data=CacheMetadata(
+                        title=item.title or caption,
+                        description=item.description or caption,
+                        author=item.performer,
+                        duration=item.duration,
+                        cover=item.cover_file_id or existing_data.cover,
+                        full_cover=item.full_cover_file_id or existing_data.full_cover,
+                        width=item.width,
+                        height=item.height,
+                        is_blurred=item.is_blurred,
+                        is_nsfw=item.is_nsfw,
+                    ),
+                )
+            else:
+                items = []
+                existing_items = (
+                    existing_data.items
+                    if existing and existing.media_type == "gallery"
+                    else []
+                )
+                for i, item in enumerate(content):
+                    e_item = existing_items[i] if i < len(existing_items) else None
+                    items.append(
+                        CacheItemMetadata(
+                            file_id=item.telegram_file_id
+                            or (e_item.file_id if e_item else None),
+                            raw_file_id=item.telegram_document_file_id
+                            or (e_item.raw_file_id if e_item else None),
+                            cover=item.cover_file_id
+                            or (e_item.cover if e_item else None),
+                            media_type=item.type.value,
+                            duration=item.duration,
+                            width=item.width,
+                            height=item.height,
+                            is_blurred=item.is_blurred
+                            if item.is_blurred is not None
+                            else getattr(e_item, "is_blurred", None),
+                            is_nsfw=item.is_nsfw if item.is_nsfw is not None else getattr(e_item, "is_nsfw", None),
+                        )
+                    )
+                dto = MediaCacheDTO(
+                    cache_key=cache_key,
+                    platform=service,
+                    media_type="gallery",
+                    data=CacheMetadata(title=caption, description=caption, items=items),
+                )
+
+            await upsert_media_cache(db_session, dto)
+            logger.info(f"💾 Saved media to cache: {cache_key}")
+        except Exception as e:
+            logger.error(f"Failed to save media to cache: {e}")

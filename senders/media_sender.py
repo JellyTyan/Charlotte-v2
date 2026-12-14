@@ -1,50 +1,31 @@
 import asyncio
 import logging
 import random
-import secrets
 import time
-from typing import Awaitable, Callable, List, Optional, Union
+from typing import Awaitable, Callable, List, Optional
 
-from aiogram import types, Bot
-from aiogram.exceptions import (
-    TelegramEntityTooLarge,
-    TelegramBadRequest,
-    TelegramNetworkError,
-    TelegramAPIError,
-)
+from aiogram import types
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.utils.chat_action import ChatActionSender
-from aiogram.utils.media_group import MediaGroupBuilder
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from utils import safe_truncate_html
 from models.media import MediaContent, MediaType
-from utils.media_paths import checked_media_path, validate_media_items
+from utils.media_paths import validate_media_items
 from models.errors import BotError, ErrorCode
-from storage.db.crud import (
-    get_user_settings,
-    get_chat_settings,
-    upsert_media_cache,
-    get_media_cache,
-)
-from storage.cache.redis_client import cache_set
-from models.settings import UserSettingsJson, ChatSettingsJson
-from models.media_cache import MediaCacheDTO, CacheMetadata, CacheItemMetadata
+from storage.db.repositories.settings import get_user_settings, get_chat_settings
+from models.settings import UserSettingsJson
 from models.service_list import Services
 from utils.statistics_helper import log_download_event
-from core.config import Config
 from core.metrics import metrics
-from senders.captions import AD_TEXT, build_visual_caption
+from senders.captions import AD_TEXT as AD_TEXT
 from senders.media_content import get_service_enum, parse_media
-from senders.media_files import FileLifecycle, check_file_size, get_input_media, get_thumb
-from senders.retry import with_retry
+from senders.media_files import FileLifecycle
+from senders.retry import with_retry as with_retry
+from senders.dm_fallback import DM_FIELDS as DM_FIELDS, offer_dm
+from senders.media_cache import MediaCache
+from senders.telegram_sender import TelegramSender
 
 logger = logging.getLogger(__name__)
-
-# MediaContent fields that survive a Redis round-trip (no local paths/bytes) for the DM fallback
-DM_FIELDS = (
-    "telegram_file_id", "telegram_document_file_id", "cover_file_id", "full_cover_file_id", "filename",
-    "width", "height", "duration", "title", "description", "performer", "is_blurred", "is_lossless", "is_nsfw", "as_document",
-)
 
 REACTION_EMOJIS = [
     "👍",
@@ -126,165 +107,9 @@ NEGATIVITY_EMOJIS = [
 
 class MediaSender:
     def __init__(self):
-        self._dump_lock = asyncio.Lock()
+        self._telegram = TelegramSender(ChatActionSender)
+        self._cache = MediaCache(self._telegram)
         self._files = FileLifecycle()
-
-    # ==========================================
-    # ХЕЛПЕРЫ (DRY)
-    # ==========================================
-
-    @with_retry()
-    async def _safe_send(self, target_obj, method_name: str, **kwargs):
-        """Универсальный и безопасный вызов любого метода aiogram"""
-        if "request_timeout" not in kwargs:
-            kwargs["request_timeout"] = 600
-        method = getattr(target_obj, method_name)
-        return await method(**kwargs)
-
-    # ==========================================
-    # ДАМП В КАНАЛ (КЭШИРОВАНИЕ)
-    # ==========================================
-
-    async def _dump_media_to_cache_channel(
-        self, bot: Bot, content: List[MediaContent]
-    ) -> bool:
-        validate_media_items(content)
-        dump_channel_id = Config.instance().DUMP_CHANNEL_ID
-        if not dump_channel_id:
-            return False
-
-        async with self._dump_lock:
-            for item in content:
-                if not item.path and not item.content:
-                    continue
-
-                try:
-                    media_standard = get_input_media(item, as_document=False)
-                    media_document = get_input_media(item, as_document=True)
-                    thumb = get_thumb(item.cover)
-
-                    # 1. Дамп стандартного формата (Photo/Video/Audio/Animation)
-                    if not item.telegram_file_id:
-                        if item.type == MediaType.PHOTO:
-                            msg = await self._safe_send(
-                                bot,
-                                "send_photo",
-                                chat_id=dump_channel_id,
-                                photo=media_standard,
-                                disable_notification=True,
-                            )
-                            if msg.photo:
-                                item.telegram_file_id = msg.photo[-1].file_id
-                            elif msg.document:
-                                item.telegram_document_file_id = msg.document.file_id
-
-                        elif item.type == MediaType.VIDEO:
-                            msg = await self._safe_send(
-                                bot,
-                                "send_video",
-                                chat_id=dump_channel_id,
-                                video=media_standard,
-                                thumbnail=thumb,
-                                width=item.width,
-                                height=item.height,
-                                duration=item.duration,
-                                disable_notification=True,
-                                supports_streaming=True,
-                            )
-                            if msg.video:
-                                item.telegram_file_id = msg.video.file_id
-                                if msg.video.thumbnail:
-                                    item.cover_file_id = msg.video.thumbnail.file_id
-                            elif msg.document:
-                                item.telegram_document_file_id = msg.document.file_id
-
-                        elif item.type == MediaType.AUDIO:
-                            msg = await self._safe_send(
-                                bot,
-                                "send_audio",
-                                chat_id=dump_channel_id,
-                                audio=media_standard,
-                                thumbnail=thumb,
-                                title=item.title,
-                                performer=item.performer,
-                                duration=item.duration,
-                                disable_notification=True,
-                            )
-                            if msg.audio:
-                                item.telegram_file_id = msg.audio.file_id
-                                if msg.audio.thumbnail:
-                                    item.cover_file_id = msg.audio.thumbnail.file_id
-                            elif msg.document:
-                                item.telegram_document_file_id = msg.document.file_id
-
-                        elif item.type == MediaType.GIF:
-                            msg = await self._safe_send(
-                                bot,
-                                "send_animation",
-                                chat_id=dump_channel_id,
-                                animation=media_standard,
-                                thumbnail=thumb,
-                                width=item.width,
-                                height=item.height,
-                                duration=item.duration,
-                                disable_notification=True,
-                            )
-                            if msg.animation:
-                                item.telegram_file_id = msg.animation.file_id
-                                if msg.animation.thumbnail:
-                                    item.cover_file_id = msg.animation.thumbnail.file_id
-                            elif msg.document:
-                                item.telegram_document_file_id = msg.document.file_id
-
-                        await asyncio.sleep(0.5)  # Пауза для стабильности дампа
-
-                    # 2. Дамп в виде документа (Raw файл)
-                    if (
-                        not item.telegram_document_file_id
-                        and item.type != MediaType.AUDIO
-                    ):
-                        msg = await self._safe_send(
-                            bot,
-                            "send_document",
-                            chat_id=dump_channel_id,
-                            document=media_document,
-                            thumbnail=thumb,
-                            disable_notification=True,
-                            disable_content_type_detection=True,
-                        )
-                        if msg.document:
-                            item.telegram_document_file_id = msg.document.file_id
-                            if msg.document.thumbnail and not getattr(
-                                item, "cover_file_id", None
-                            ):
-                                item.cover_file_id = msg.document.thumbnail.file_id
-                        elif msg.photo:
-                            item.telegram_document_file_id = msg.photo[-1].file_id
-                        await asyncio.sleep(0.5)
-
-                    # 3. Дамп Full Cover для Аудио
-                    if item.type == MediaType.AUDIO and not item.full_cover_file_id:
-                        cover_to_dump = item.full_cover or item.cover
-                        if cover_to_dump:
-                            msg = await self._safe_send(
-                                bot,
-                                "send_document",
-                                chat_id=dump_channel_id,
-                                document=types.FSInputFile(checked_media_path(cover_to_dump)),
-                                disable_notification=True,
-                            )
-                            item.full_cover_file_id = msg.document.file_id
-                            await asyncio.sleep(0.5)
-
-                except Exception as e:
-                    logger.error(f"Failed to dump media to cache channel: {e}")
-                    return False
-
-        return True
-
-    # ==========================================
-    # ГЛАВНЫЙ МЕТОД ОТПРАВКИ
-    # ==========================================
 
     async def send(
         self,
@@ -327,11 +152,11 @@ class MediaSender:
             else:
                 dump_action = "upload_photo"
             async with ChatActionSender(bot=message.bot, chat_id=message.chat.id, action=dump_action):
-                dump_success = await self._dump_media_to_cache_channel(message.bot, content)
+                dump_success = await self._cache.dump(message.bot, content)
 
             # 4. Сохранение в БД (до отправки, если дамп успешен)
             if dump_success and cache_key and db_session and service:
-                await self._save_to_cache(
+                await self._cache.save(
                     content, cache_key, service, caption, db_session
                 )
 
@@ -371,7 +196,7 @@ class MediaSender:
                     has_video = any(getattr(m, "type", None) == MediaType.VIDEO for m in media_items)
                     media_action = ChatActionSender.upload_video if has_video else ChatActionSender.upload_photo
                     async with media_action(bot=message.bot, chat_id=message.chat.id):
-                        msgs = await self._send_media_group(
+                        msgs = await self._telegram.send_media_group(
                             message, media_items, caption, settings, service, show_ad, skip_notification
                         )
                         if msgs:
@@ -379,13 +204,13 @@ class MediaSender:
 
                 for audio in audio_items:
                     async with ChatActionSender.upload_voice(bot=message.bot, chat_id=message.chat.id):
-                        msg = await self._send_audio(message, audio, settings, service, caption, show_ad, skip_notification)
+                        msg = await self._telegram.send_audio(message, audio, settings, service, caption, show_ad, skip_notification)
                         if msg:
                             sent_all.append(msg)
 
                 for gif in gif_items:
                     async with ChatActionSender.upload_video(bot=message.bot, chat_id=message.chat.id):
-                        msg = await self._send_gif(message, gif, settings, service, caption, show_ad, skip_notification)
+                        msg = await self._telegram.send_gif(message, gif, settings, service, caption, show_ad, skip_notification)
                         if msg:
                             sent_all.append(msg)
             except (BotError, TelegramBadRequest) as e:
@@ -394,7 +219,7 @@ class MediaSender:
                 if "not enough rights" not in str(e.message):
                     raise
                 # Paid downloads must deliver here or be refunded; a DM link is not delivery.
-                if on_delivered is not None or not await self._offer_dm(message, content, service):
+                if on_delivered is not None or not await offer_dm(message, content, service):
                     raise BotError(
                         code=ErrorCode.NOT_ALLOWED,
                         message=f"No media rights in chat: {e.message}",
@@ -469,7 +294,7 @@ class MediaSender:
 
             # 8. Если дамп упал, но юзеру доставили (сгенерировался file_id), сохраняем кэш постфактум
             if not dump_success and cache_key and db_session and service:
-                await self._save_to_cache(
+                await self._cache.save(
                     content, cache_key, service, caption, db_session
                 )
 
@@ -485,368 +310,3 @@ class MediaSender:
         finally:
             # Срабатывает ВСЕГДА, даже если бот упал с ошибкой на этапе отправки
             await self._files.cleanup()
-
-    # ==========================================
-    # ЛОГИКА ОТПРАВКИ КОНКРЕТНЫХ ФОРМАТОВ
-    # ==========================================
-
-    async def _send_media_group(
-        self,
-        message: types.Message,
-        content: List[MediaContent],
-        caption: Optional[str],
-        settings: Union[UserSettingsJson, ChatSettingsJson],
-        service: Optional[str] = None,
-        show_ad: bool = True,
-        skip_notification: bool = False,
-    ) -> List[types.Message]:
-        if not content:
-            return []
-
-        all_sent: List[types.Message] = []
-        service_settings = (
-            getattr(settings.services, service, None) if service else None
-        )
-        send_as_raw = getattr(service_settings, "raw", False) or any(item.as_document for item in content)
-
-        for i in range(0, len(content), 10):
-            group_items = content[i : i + 10]
-            media_group = MediaGroupBuilder()
-
-            # Обработка подписи и перевода (только для первого элемента)
-            final_caption = ""
-            if i == 0:
-                final_caption = await build_visual_caption(caption, service_settings, settings, show_ad)
-
-                if final_caption:
-                    media_group.caption = safe_truncate_html(final_caption, 1024)
-
-            # Сборка альбома
-            for item in group_items:
-                check_file_size(item, is_audio=False, as_document=send_as_raw)
-                media_input = get_input_media(item, as_document=send_as_raw)
-
-                if send_as_raw:
-                    media_group.add_document(media=media_input)
-                elif item.type == MediaType.PHOTO:
-                    media_group.add_photo(
-                        media=media_input, has_spoiler=item.is_blurred
-                    )
-                elif item.type == MediaType.VIDEO:
-                    media_group.add_video(
-                        media=media_input,
-                        supports_streaming=True,
-                        width=item.width,
-                        height=item.height,
-                        duration=item.duration,
-                        has_spoiler=item.is_blurred,
-                        thumbnail=get_thumb(item.cover),
-                    )
-
-            # Отправка альбома
-            action = "upload_document" if send_as_raw else "upload_video"
-
-            try:
-                async with ChatActionSender(bot=message.bot, chat_id=message.chat.id, action=action):
-                    sent_messages = await self._safe_send(
-                        message,
-                        "answer_media_group",
-                        media=media_group.build(),
-                        disable_notification=skip_notification or not settings.profile.notifications,
-                    )
-                # Кэшируем новые file_id, если их не было
-                if isinstance(sent_messages, list):
-                    all_sent.extend(sent_messages)
-                    for item, sent_msg in zip(group_items, sent_messages, strict=False):
-                        if sent_msg.photo:
-                            item.telegram_file_id = sent_msg.photo[-1].file_id
-                        elif sent_msg.video:
-                            item.telegram_file_id = sent_msg.video.file_id
-                            if sent_msg.video.thumbnail:
-                                item.cover_file_id = sent_msg.video.thumbnail.file_id
-                        elif sent_msg.document:
-                            item.telegram_document_file_id = sent_msg.document.file_id
-                            if sent_msg.document.thumbnail:
-                                item.cover_file_id = sent_msg.document.thumbnail.file_id
-            except TelegramEntityTooLarge:
-                raise BotError(
-                    code=ErrorCode.LARGE_FILE,
-                    message="File is too large for Telegram",
-                    service=get_service_enum(service) if service else None,
-                    is_logged=True,
-                ) from None
-            except Exception as e:
-                # Telegram rejects the image as a photo (broken, or too long/large) -> fallback to documents
-                if any(err in str(e) for err in ("IMAGE_PROCESS_FAILED", "PHOTO_INVALID_DIMENSIONS")) and not send_as_raw:
-                    logger.warning(f"{e} in media group, retrying as documents")
-                    raw_group = MediaGroupBuilder()
-                    if i == 0 and final_caption:
-                        raw_group.caption = safe_truncate_html(final_caption, 1024)
-                    for item in group_items:
-                        media_input = get_input_media(item, as_document=True)
-                        raw_group.add_document(media=media_input)
-                    try:
-                        async with ChatActionSender(bot=message.bot, chat_id=message.chat.id, action="upload_document"):
-                            sent_messages = await self._safe_send(
-                                message,
-                                "answer_media_group",
-                                media=raw_group.build(),
-                                disable_notification=skip_notification or not settings.profile.notifications,
-                            )
-                        if isinstance(sent_messages, list):
-                            all_sent.extend(sent_messages)
-                            continue
-                    except Exception as raw_e:
-                        e = raw_e
-
-                from core.error_handler import _is_ignorable_tg_error
-                if isinstance(e, TelegramBadRequest) and _is_ignorable_tg_error(e):
-                    raise
-                raise BotError(
-                    code=ErrorCode.SEND_ERROR,
-                    message=f"Failed to send media group: {e}",
-                    service=get_service_enum(service) if service else None,
-                    is_logged=True,
-                    critical=True,
-                ) from e
-
-        return all_sent
-
-    async def _send_audio(
-        self,
-        message: types.Message,
-        audio: MediaContent,
-        settings: Union[UserSettingsJson, ChatSettingsJson],
-        service: Optional[str] = None,
-        caption: Optional[str] = None,
-        show_ad: bool = True,
-        skip_notification: bool = False,
-    ) -> None:
-        check_file_size(audio, is_audio=True)
-        media_input = get_input_media(audio, as_document=False)
-
-        final_caption: Optional[str] = AD_TEXT if show_ad else None
-
-        try:
-            sent_msg = await self._safe_send(
-                message,
-                "answer_audio",
-                audio=media_input,
-                disable_notification=skip_notification or not settings.profile.notifications,
-                thumbnail=get_thumb(audio.cover)
-                if not audio.telegram_file_id
-                else None,
-                title=audio.title,
-                duration=audio.duration,
-                performer=audio.performer,
-                caption=final_caption
-            )
-            if sent_msg.audio:
-                audio.telegram_file_id = sent_msg.audio.file_id
-                if sent_msg.audio.thumbnail:
-                    audio.cover_file_id = sent_msg.audio.thumbnail.file_id
-        except TelegramEntityTooLarge:
-            raise BotError(
-                code=ErrorCode.LARGE_FILE,
-                message="Audio file is too large for Telegram",
-                is_logged=True,
-            ) from None
-        except (TelegramNetworkError, TelegramAPIError) as e:
-            raise BotError(
-                code=ErrorCode.SEND_ERROR,
-                message=f"Failed to send audio via Telegram: {e}",
-                is_logged=True,
-                critical=True,
-            ) from e
-
-        # Отправка обложки отдельным документом, если включено в настройках
-        service_settings = (
-            getattr(settings.services, service, None) if service else None
-        )
-        if getattr(service_settings, "send_covers", False):
-            cover_input = audio.full_cover_file_id or get_thumb(
-                audio.full_cover or audio.cover
-            )
-            if cover_input:
-                sent_cover = await self._safe_send(
-                    message,
-                    "answer_document",
-                    document=cover_input,
-                    disable_notification=skip_notification or not settings.profile.notifications,
-                )
-                if sent_cover.document:
-                    audio.full_cover_file_id = sent_cover.document.file_id
-
-        return sent_msg
-
-    async def _send_gif(
-        self,
-        message: types.Message,
-        gif: MediaContent,
-        settings: Union[UserSettingsJson, ChatSettingsJson],
-        service: Optional[str] = None,
-        caption: Optional[str] = None,
-        show_ad: bool = True,
-        skip_notification: bool = False,
-    ) -> None:
-        service_settings = (
-            getattr(settings.services, service, None) if service else None
-        )
-        send_as_raw = getattr(service_settings, "raw", False) or gif.as_document
-
-        check_file_size(gif, is_audio=False, as_document=send_as_raw)
-        media_input = get_input_media(gif, as_document=send_as_raw)
-
-        action = "upload_document" if send_as_raw else "upload_video"
-        method = "answer_document" if send_as_raw else "answer_animation"
-
-        final_caption = await build_visual_caption(caption, service_settings, settings, show_ad)
-
-        if not final_caption:
-            final_caption = None
-        else:
-            final_caption = safe_truncate_html(final_caption, 1024)
-
-        kwargs = {
-            "disable_notification": skip_notification or not settings.profile.notifications,
-            "caption": final_caption
-        }
-        if send_as_raw:
-            kwargs["document"] = media_input
-            kwargs["thumbnail"] = get_thumb(gif.cover) if not gif.telegram_document_file_id else None
-        else:
-            kwargs["animation"] = media_input
-            kwargs["thumbnail"] = get_thumb(gif.cover) if not gif.telegram_file_id else None
-            kwargs["width"] = gif.width
-            kwargs["height"] = gif.height
-            kwargs["duration"] = gif.duration
-
-        async with ChatActionSender(bot=message.bot, chat_id=message.chat.id, action=action):
-            sent_msg = await self._safe_send(
-                message,
-                method,
-                **kwargs
-            )
-
-        # Обновляем кэш
-        if send_as_raw and sent_msg.document:
-            gif.telegram_document_file_id = sent_msg.document.file_id
-            if sent_msg.document.thumbnail:
-                gif.cover_file_id = sent_msg.document.thumbnail.file_id
-        elif not send_as_raw and sent_msg.animation:
-            gif.telegram_file_id = sent_msg.animation.file_id
-            if sent_msg.animation.thumbnail:
-                gif.cover_file_id = sent_msg.animation.thumbnail.file_id
-
-        return sent_msg
-
-    # ==========================================
-    # РАБОТА С БД (СОХРАНЕНИЕ КЭША)
-    # ==========================================
-
-    async def _save_to_cache(
-        self,
-        content: List[MediaContent],
-        cache_key: str,
-        service: str,
-        caption: Optional[str],
-        db_session: AsyncSession,
-    ) -> None:
-        if not content:
-            return
-
-        try:
-            existing = await get_media_cache(db_session, cache_key)
-            existing_data: CacheMetadata = (
-                existing.data if existing else CacheMetadata()
-            )
-
-            if len(content) == 1:
-                item = content[0]
-                dto = MediaCacheDTO(
-                    cache_key=cache_key,
-                    platform=service,
-                    media_type=item.type.value,
-                    telegram_file_id=item.telegram_file_id
-                    or (existing.telegram_file_id if existing else None),
-                    telegram_document_file_id=item.telegram_document_file_id
-                    or (existing.telegram_document_file_id if existing else None),
-                    data=CacheMetadata(
-                        title=item.title or caption,
-                        description=item.description or caption,
-                        author=item.performer,
-                        duration=item.duration,
-                        cover=item.cover_file_id or existing_data.cover,
-                        full_cover=item.full_cover_file_id or existing_data.full_cover,
-                        width=item.width,
-                        height=item.height,
-                        is_blurred=item.is_blurred,
-                        is_nsfw=item.is_nsfw,
-                    ),
-                )
-            else:
-                items = []
-                existing_items = (
-                    existing_data.items
-                    if existing and existing.media_type == "gallery"
-                    else []
-                )
-                for i, item in enumerate(content):
-                    e_item = existing_items[i] if i < len(existing_items) else None
-                    items.append(
-                        CacheItemMetadata(
-                            file_id=item.telegram_file_id
-                            or (e_item.file_id if e_item else None),
-                            raw_file_id=item.telegram_document_file_id
-                            or (e_item.raw_file_id if e_item else None),
-                            cover=item.cover_file_id
-                            or (e_item.cover if e_item else None),
-                            media_type=item.type.value,
-                            duration=item.duration,
-                            width=item.width,
-                            height=item.height,
-                            is_blurred=item.is_blurred
-                            if item.is_blurred is not None
-                            else getattr(e_item, "is_blurred", None),
-                            is_nsfw=item.is_nsfw if item.is_nsfw is not None else getattr(e_item, "is_nsfw", None),
-                        )
-                    )
-                dto = MediaCacheDTO(
-                    cache_key=cache_key,
-                    platform=service,
-                    media_type="gallery",
-                    data=CacheMetadata(title=caption, description=caption, items=items),
-                )
-
-            await upsert_media_cache(db_session, dto)
-            logger.info(f"💾 Saved media to cache: {cache_key}")
-        except Exception as e:
-            logger.error(f"Failed to save media to cache: {e}")
-
-    async def _offer_dm(self, message: types.Message, content: List[MediaContent], service: Optional[str]) -> bool:
-        """Stash file_ids in Redis and post a t.me/<bot>?start=dm_<token> button. False if nothing to stash or posting failed."""
-        # items that never reached the dump channel have no file_id: deliver the rest rather than nothing
-        cached = [c for c in content if c.telegram_file_id or c.telegram_document_file_id]
-        if not cached:
-            logger.warning(f"No media rights in chat {message.chat.id}, but nothing cached to offer in DM")
-            return False
-        token = secrets.token_urlsafe(9)
-        items = [{"type": c.type.value, **{f: getattr(c, f) for f in DM_FIELDS}} for c in cached]
-        await cache_set(f"dm:{token}", {"items": items, "service": service}, ttl=48 * 3600)
-
-        from utils.progress import current_context
-        ctx = current_context.get()
-        i18n = ctx[1] if ctx else None
-        text = i18n.get("error-no-media-rights") if i18n else "Oops, I'm not allowed to send media here. Ask the admins to give me permission, and for now I can send it to you in DM."
-        button = i18n.get("btn-get-in-dm") if i18n else "📩 Get in DM"
-        bot = await message.bot.me()
-        kb = types.InlineKeyboardMarkup(inline_keyboard=[[
-            types.InlineKeyboardButton(text=button, url=f"https://t.me/{bot.username}?start=dm_{token}")
-        ]])
-        try:
-            await message.reply(text, reply_markup=kb)
-        except TelegramAPIError as e:
-            logger.warning(f"Can't post DM offer in {message.chat.id}: {e}")
-            return False
-        logger.warning(f"No media rights in chat {message.chat.id}, offered DM link")
-        return True
