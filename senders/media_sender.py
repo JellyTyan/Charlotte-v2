@@ -1,17 +1,13 @@
 import asyncio
 import logging
-import os
 import random
 import secrets
 import time
-from functools import wraps
-from pathlib import Path
-from typing import Awaitable, Callable, List, Optional, Tuple, Union
+from typing import Awaitable, Callable, List, Optional, Union
 
 from aiogram import types, Bot
 from aiogram.exceptions import (
     TelegramEntityTooLarge,
-    TelegramRetryAfter,
     TelegramBadRequest,
     TelegramNetworkError,
     TelegramAPIError,
@@ -20,7 +16,7 @@ from aiogram.utils.chat_action import ChatActionSender
 from aiogram.utils.media_group import MediaGroupBuilder
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from utils import delete_files, translate_text, safe_truncate_html
+from utils import safe_truncate_html
 from models.media import MediaContent, MediaType
 from utils.media_paths import checked_media_path, validate_media_items
 from models.errors import BotError, ErrorCode
@@ -30,7 +26,6 @@ from storage.db.crud import (
     upsert_media_cache,
     get_media_cache,
 )
-from storage.cache import redis_client as _redis_module
 from storage.cache.redis_client import cache_set
 from models.settings import UserSettingsJson, ChatSettingsJson
 from models.media_cache import MediaCacheDTO, CacheMetadata, CacheItemMetadata
@@ -38,11 +33,13 @@ from models.service_list import Services
 from utils.statistics_helper import log_download_event
 from core.config import Config
 from core.metrics import metrics
+from senders.captions import AD_TEXT, build_visual_caption
+from senders.media_content import get_service_enum, parse_media
+from senders.media_files import FileLifecycle, check_file_size, get_input_media, get_thumb
+from senders.retry import with_retry
 
 logger = logging.getLogger(__name__)
 
-_IS_LOCAL_API = Config.instance().TELEGRAM_LOCAL
-AD_TEXT = "<a href='https://t.me/CharlotteFox_Bot'>Charlotte 🧡</a>"
 # MediaContent fields that survive a Redis round-trip (no local paths/bytes) for the DM fallback
 DM_FIELDS = (
     "telegram_file_id", "telegram_document_file_id", "cover_file_id", "full_cover_file_id", "filename",
@@ -127,126 +124,14 @@ NEGATIVITY_EMOJIS = [
 ]
 
 
-def with_retry(max_retries: int = 5):
-    """Декоратор: Глобальный Rate Limit (Redis) + Перехват FloodWait от Telegram"""
-
-    def decorator(func):
-        @wraps(func)
-        async def wrapper(*args, **kwargs):
-            # Локальный импорт Redis, чтобы избежать циклических зависимостей при старте
-
-            for _ in range(max_retries):
-                try:
-                    client = _redis_module.redis_client
-                    if client:
-                        current_time = int(time.time())
-                        key = f"global_send_count:{current_time}"
-                        count = await client.incr(key)
-                        if count == 1:
-                            await client.expire(key, 5)
-
-                        if count >= 25:
-                            await asyncio.sleep(1)
-                            continue
-
-                    return await func(*args, **kwargs)
-
-                except TelegramRetryAfter as e:
-                    logger.warning(
-                        f"Rate limited by Telegram. Sleeping for {e.retry_after}s..."
-                    )
-                    await asyncio.sleep(e.retry_after)
-
-            raise BotError(
-                code=ErrorCode.SEND_ERROR,
-                message="Max retries exceeded for API call",
-                is_logged=True,
-            )
-
-        return wrapper
-
-    return decorator
-
-
 class MediaSender:
     def __init__(self):
         self._dump_lock = asyncio.Lock()
-        self._files_to_cleanup: List[Path] = []
+        self._files = FileLifecycle()
 
     # ==========================================
     # ХЕЛПЕРЫ (DRY)
     # ==========================================
-
-    def _get_input_media(
-        self, item: MediaContent, as_document: bool = False
-    ) -> Union[str, types.InputFile]:
-        """Умный селектор источника файла: Кэш -> Диск -> Память"""
-        cache_id = (
-            item.telegram_document_file_id if as_document else item.telegram_file_id
-        )
-        if cache_id:
-            return cache_id
-
-        if not as_document:
-            if item.optimized_path and os.path.isfile(checked_media_path(item.optimized_path)):
-                return types.FSInputFile(checked_media_path(item.optimized_path))
-            if getattr(item, "optimized_content", None) and item.filename:
-                return types.BufferedInputFile(item.optimized_content, item.filename)
-
-        if item.path:
-            abs_path = checked_media_path(item.path)
-            if not os.path.isfile(abs_path):
-                raise BotError(
-                    code=ErrorCode.INTERNAL_ERROR,
-                    message=f"File not found on disk: {abs_path}",
-                    is_logged=True,
-                )
-            return types.FSInputFile(abs_path)
-
-        if item.content and item.filename:
-            return types.BufferedInputFile(item.content, item.filename)
-
-        raise BotError(
-            code=ErrorCode.SEND_ERROR, message="Missing file source", is_logged=True
-        )
-
-    def _get_thumb(self, cover_path: Optional[Union[Path, str]]) -> Optional[types.FSInputFile]:
-        """Возвращает обложку, если файл действительно существует на диске"""
-        if not cover_path:
-            return None
-        abs_path = checked_media_path(cover_path)
-        if not os.path.isfile(abs_path):
-            return None
-        return types.FSInputFile(abs_path)
-
-    def _check_file_size(self, item: MediaContent, is_audio: bool = False, as_document: bool = False) -> None:
-        """Проверка размера файла на соответствие лимитам Telegram API"""
-        
-        path_to_check = item.path
-        content_to_check = item.content
-        
-        if not as_document and item.type == MediaType.PHOTO:
-            if item.optimized_path:
-                path_to_check = item.optimized_path
-            elif getattr(item, "optimized_content", None):
-                content_to_check = item.optimized_content
-
-        if not path_to_check and not content_to_check:
-            return
-
-        size_mb = (path_to_check.stat().st_size if path_to_check else len(content_to_check)) / (
-            1024 * 1024
-        )
-
-        max_size_mb = 2000 if _IS_LOCAL_API else 50
-
-        if size_mb > max_size_mb:
-            filename = path_to_check.name if path_to_check else (item.filename or "unknown")
-            raise BotError(
-                code=ErrorCode.LARGE_FILE,
-                message=f"File {filename} is {size_mb:.1f}MB (limit: {max_size_mb}MB)",
-                is_logged=True,
-            )
 
     @with_retry()
     async def _safe_send(self, target_obj, method_name: str, **kwargs):
@@ -274,9 +159,9 @@ class MediaSender:
                     continue
 
                 try:
-                    media_standard = self._get_input_media(item, as_document=False)
-                    media_document = self._get_input_media(item, as_document=True)
-                    thumb = self._get_thumb(item.cover)
+                    media_standard = get_input_media(item, as_document=False)
+                    media_document = get_input_media(item, as_document=True)
+                    thumb = get_thumb(item.cover)
 
                     # 1. Дамп стандартного формата (Photo/Video/Audio/Animation)
                     if not item.telegram_file_id:
@@ -422,20 +307,12 @@ class MediaSender:
 
         try:
             # 1. Сразу собираем пути для гарантированной очистки (Броня от утечек памяти)
-            for item in content:
-                if item.path:
-                    self._files_to_cleanup.append(item.path)
-                if item.optimized_path:
-                    self._files_to_cleanup.append(item.optimized_path)
-                if item.cover:
-                    self._files_to_cleanup.append(item.cover)
-                if item.full_cover:
-                    self._files_to_cleanup.append(item.full_cover)
+            self._files.collect(content)
 
             validate_media_items(content)
 
             # 2. Парсим медиа
-            media_items, audio_items, gif_items, caption = self._parse_media(content)
+            media_items, audio_items, gif_items, caption = parse_media(content)
 
             # The caller may have read cache/settings; never hold that transaction during upload.
             if db_session is not None:
@@ -487,7 +364,7 @@ class MediaSender:
             sent_all = []
             delivery_started = time.monotonic()
             delivery_outcome = "error"
-            service_enum = self._get_service_enum(service) if service else None
+            service_enum = get_service_enum(service) if service else None
             metric_service = service_enum.value if isinstance(service_enum, Services) else "other"
             try:
                 if media_items:
@@ -521,7 +398,7 @@ class MediaSender:
                     raise BotError(
                         code=ErrorCode.NOT_ALLOWED,
                         message=f"No media rights in chat: {e.message}",
-                        service=self._get_service_enum(service) if service else None,
+                        service=get_service_enum(service) if service else None,
                     ) from e
                 delivery_outcome = "deferred_dm"
                 return
@@ -598,7 +475,7 @@ class MediaSender:
 
             # 9. Логируем успешную отправку в статистику
             if db_session and service:
-                service_enum = self._get_service_enum(service)
+                service_enum = get_service_enum(service)
                 if service_enum:
                     user_id = message.from_user.id if message.from_user else message.chat.id
                     await log_download_event(db_session, user_id, service_enum, "success")
@@ -607,10 +484,7 @@ class MediaSender:
 
         finally:
             # Срабатывает ВСЕГДА, даже если бот упал с ошибкой на этапе отправки
-            if self._files_to_cleanup:
-                logger.debug(f"Cleaning up {len(self._files_to_cleanup)} files")
-                await delete_files(self._files_to_cleanup)
-                self._files_to_cleanup.clear()
+            await self._files.cleanup()
 
     # ==========================================
     # ЛОГИКА ОТПРАВКИ КОНКРЕТНЫХ ФОРМАТОВ
@@ -642,23 +516,15 @@ class MediaSender:
             # Обработка подписи и перевода (только для первого элемента)
             final_caption = ""
             if i == 0:
-                if caption and getattr(service_settings, "caption", False):
-                    if getattr(service_settings, "translate_caption", False):
-                        caption = await translate_text(
-                            caption, str(settings.profile.title_language)
-                        )
-                    final_caption = caption
-                
-                if show_ad:
-                    final_caption = (final_caption + "\n\n" if final_caption else "") + AD_TEXT
+                final_caption = await build_visual_caption(caption, service_settings, settings, show_ad)
 
                 if final_caption:
                     media_group.caption = safe_truncate_html(final_caption, 1024)
 
             # Сборка альбома
             for item in group_items:
-                self._check_file_size(item, is_audio=False, as_document=send_as_raw)
-                media_input = self._get_input_media(item, as_document=send_as_raw)
+                check_file_size(item, is_audio=False, as_document=send_as_raw)
+                media_input = get_input_media(item, as_document=send_as_raw)
 
                 if send_as_raw:
                     media_group.add_document(media=media_input)
@@ -674,7 +540,7 @@ class MediaSender:
                         height=item.height,
                         duration=item.duration,
                         has_spoiler=item.is_blurred,
-                        thumbnail=self._get_thumb(item.cover),
+                        thumbnail=get_thumb(item.cover),
                     )
 
             # Отправка альбома
@@ -706,7 +572,7 @@ class MediaSender:
                 raise BotError(
                     code=ErrorCode.LARGE_FILE,
                     message="File is too large for Telegram",
-                    service=self._get_service_enum(service) if service else None,
+                    service=get_service_enum(service) if service else None,
                     is_logged=True,
                 ) from None
             except Exception as e:
@@ -717,7 +583,7 @@ class MediaSender:
                     if i == 0 and final_caption:
                         raw_group.caption = safe_truncate_html(final_caption, 1024)
                     for item in group_items:
-                        media_input = self._get_input_media(item, as_document=True)
+                        media_input = get_input_media(item, as_document=True)
                         raw_group.add_document(media=media_input)
                     try:
                         async with ChatActionSender(bot=message.bot, chat_id=message.chat.id, action="upload_document"):
@@ -739,7 +605,7 @@ class MediaSender:
                 raise BotError(
                     code=ErrorCode.SEND_ERROR,
                     message=f"Failed to send media group: {e}",
-                    service=self._get_service_enum(service) if service else None,
+                    service=get_service_enum(service) if service else None,
                     is_logged=True,
                     critical=True,
                 ) from e
@@ -756,8 +622,8 @@ class MediaSender:
         show_ad: bool = True,
         skip_notification: bool = False,
     ) -> None:
-        self._check_file_size(audio, is_audio=True)
-        media_input = self._get_input_media(audio, as_document=False)
+        check_file_size(audio, is_audio=True)
+        media_input = get_input_media(audio, as_document=False)
 
         final_caption: Optional[str] = AD_TEXT if show_ad else None
 
@@ -767,7 +633,7 @@ class MediaSender:
                 "answer_audio",
                 audio=media_input,
                 disable_notification=skip_notification or not settings.profile.notifications,
-                thumbnail=self._get_thumb(audio.cover)
+                thumbnail=get_thumb(audio.cover)
                 if not audio.telegram_file_id
                 else None,
                 title=audio.title,
@@ -798,7 +664,7 @@ class MediaSender:
             getattr(settings.services, service, None) if service else None
         )
         if getattr(service_settings, "send_covers", False):
-            cover_input = audio.full_cover_file_id or self._get_thumb(
+            cover_input = audio.full_cover_file_id or get_thumb(
                 audio.full_cover or audio.cover
             )
             if cover_input:
@@ -828,22 +694,13 @@ class MediaSender:
         )
         send_as_raw = getattr(service_settings, "raw", False) or gif.as_document
 
-        self._check_file_size(gif, is_audio=False, as_document=send_as_raw)
-        media_input = self._get_input_media(gif, as_document=send_as_raw)
+        check_file_size(gif, is_audio=False, as_document=send_as_raw)
+        media_input = get_input_media(gif, as_document=send_as_raw)
 
         action = "upload_document" if send_as_raw else "upload_video"
         method = "answer_document" if send_as_raw else "answer_animation"
 
-        final_caption = ""
-        if caption and getattr(service_settings, "caption", False):
-            if getattr(service_settings, "translate_caption", False):
-                caption = await translate_text(
-                    caption, str(settings.profile.title_language)
-                )
-            final_caption = caption
-
-        if show_ad:
-            final_caption = (final_caption + "\n\n" if final_caption else "") + AD_TEXT
+        final_caption = await build_visual_caption(caption, service_settings, settings, show_ad)
 
         if not final_caption:
             final_caption = None
@@ -856,10 +713,10 @@ class MediaSender:
         }
         if send_as_raw:
             kwargs["document"] = media_input
-            kwargs["thumbnail"] = self._get_thumb(gif.cover) if not gif.telegram_document_file_id else None
+            kwargs["thumbnail"] = get_thumb(gif.cover) if not gif.telegram_document_file_id else None
         else:
             kwargs["animation"] = media_input
-            kwargs["thumbnail"] = self._get_thumb(gif.cover) if not gif.telegram_file_id else None
+            kwargs["thumbnail"] = get_thumb(gif.cover) if not gif.telegram_file_id else None
             kwargs["width"] = gif.width
             kwargs["height"] = gif.height
             kwargs["duration"] = gif.duration
@@ -993,45 +850,3 @@ class MediaSender:
             return False
         logger.warning(f"No media rights in chat {message.chat.id}, offered DM link")
         return True
-
-    def _parse_media(
-        self, content: List[MediaContent]
-    ) -> Tuple[
-        List[MediaContent], List[MediaContent], List[MediaContent], Optional[str]
-    ]:
-        """Разбивает массив медиа на категории"""
-        media, audio, gif, caption = [], [], [], None
-        for item in content:
-            if not caption:
-                # Предпочитаем description (HTML-caption) над title (чистый текст)
-                caption = item.description or item.title
-
-            if item.type in (MediaType.PHOTO, MediaType.VIDEO):
-                media.append(item)
-            elif item.type == MediaType.AUDIO:
-                audio.append(item)
-            elif item.type == MediaType.GIF:
-                gif.append(item)
-
-        return media, audio, gif, caption
-
-    def _get_service_enum(self, service_name: str) -> Optional[Services]:
-        """Маппинг строкового названия сервиса в Services Enum"""
-        mapping = {
-            "youtube": Services.YOUTUBE,
-            "ytmusic": Services.YTMUSIC,
-            "reddit": Services.REDDIT,
-            "tiktok": Services.TIKTOK,
-            "douyin": Services.DOUYIN,
-            "instagram": Services.INSTAGRAM,
-            "pinterest": Services.PINTEREST,
-            "twitter": Services.TWITTER,
-            "spotify": Services.SPOTIFY,
-            "soundcloud": Services.SOUNDCLOUD,
-            "pixiv": Services.PIXIV,
-            "deezer": Services.DEEZER,
-            "apple_music": Services.APPLE_MUSIC,
-            "applemusic": Services.APPLE_MUSIC,
-        }
-        return mapping.get(service_name.lower())
-
