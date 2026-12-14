@@ -160,11 +160,27 @@ db_models = load("stage1_db.models", "storage/db/models.py", {})
 cache = module("storage.cache.redis_client", cache_get=AsyncMock(), cache_set=AsyncMock(),
                cache_delete=AsyncMock(), orm_to_dict=Mock(), dict_to_orm=Mock())
 search_utils = load("stage1_search_utils", "utils/search_utils.py", {})
-crud = load("stage1_db.crud", "storage/db/crud.py", {
+# Import the repository package under an isolated name, without executing
+# storage.db.__init__ (which would construct the production database engine).
+db_package = module("stage1_db", __path__=[str(ROOT / "storage/db")])
+with patched_modules({
+    "stage1_db": db_package,
     "stage1_db.models": db_models,
     "storage.cache.redis_client": cache,
     "utils.search_utils": search_utils,
-})
+}):
+    try:
+        crud = importlib.import_module("stage1_db.crud")
+        repository_modules = {
+            name.rsplit(".", 1)[-1]: mod
+            for name, mod in sys.modules.items()
+            if name.startswith("stage1_db.repositories.")
+        }
+        crud_statistics = importlib.import_module("stage1_db.crud_statistics")
+    finally:
+        for name in tuple(sys.modules):
+            if name.startswith("stage1_db.") and name != "stage1_db.models":
+                del sys.modules[name]
 refunds = load("stage1_refunds", "modules/payment/refunds.py", {
     "storage.db": module("storage.db", database_manager=Mock()),
     "storage.db.models": db_models,
