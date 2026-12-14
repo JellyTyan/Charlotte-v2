@@ -1,6 +1,5 @@
 import asyncio
 import logging
-import random
 import time
 from typing import Awaitable, Callable, List, Optional
 
@@ -15,7 +14,6 @@ from models.errors import BotError, ErrorCode
 from storage.db.repositories.settings import get_user_settings, get_chat_settings
 from models.settings import UserSettingsJson
 from models.service_list import Services
-from utils.statistics_helper import log_download_event
 from core.metrics import metrics
 from senders.captions import AD_TEXT as AD_TEXT
 from senders.media_content import get_service_enum, parse_media
@@ -24,85 +22,13 @@ from senders.retry import with_retry as with_retry
 from senders.dm_fallback import DM_FIELDS as DM_FIELDS, offer_dm
 from senders.media_cache import MediaCache
 from senders.telegram_sender import TelegramSender
+from senders.delivery_events import (
+    NEGATIVITY_EMOJIS as NEGATIVITY_EMOJIS,
+    REACTION_EMOJIS as REACTION_EMOJIS,
+    apply_reaction, record_message_history, record_success,
+)
 
 logger = logging.getLogger(__name__)
-
-REACTION_EMOJIS = [
-    "👍",
-    "❤",
-    "🔥",
-    "🥰",
-    "👏",
-    "😁",
-    "🤔",
-    "🤯",
-    "😱",
-    "🎉",
-    "🤩",
-    "🙏",
-    "👌",
-    "🕊",
-    "😍",
-    "🐳",
-    "❤‍🔥",
-    "🌭",
-    "💯",
-    "🤣",
-    "⚡",
-    "🍌",
-    "🏆",
-    "🍾",
-    "💋",
-    "👻",
-    "👨‍💻",
-    "👀",
-    "🎃",
-    "😇",
-    "😨",
-    "🤝",
-    "✍",
-    "🤗",
-    "🫡",
-    "🎅",
-    "🎄",
-    "☃",
-    "💅",
-    "🤪",
-    "🆒",
-    "💘",
-    "🦄",
-    "😘",
-    "😎",
-    "👾",
-]
-NEGATIVITY_EMOJIS = [
-    "🤬",
-    "😢",
-    "🤮",
-    "💩",
-    "🤡",
-    "🥱",
-    "🥴",
-    "🌚",
-    "💔",
-    "🤨",
-    "😐",
-    "🍓",
-    "🖕",
-    "😈",
-    "😴",
-    "😭",
-    "🤓",
-    "🙈",
-    "🗿",
-    "🙉",
-    "💊",
-    "🙊",
-    "🤷‍♂",
-    "🤷",
-    "🤷‍♀",
-    "😡",
-]
 
 
 class MediaSender:
@@ -214,7 +140,7 @@ class MediaSender:
                         if msg:
                             sent_all.append(msg)
             except (BotError, TelegramBadRequest) as e:
-                # chat forbids this media type for the bot (_send_gif lets the raw TelegramBadRequest through):
+                # chat forbids this media type for the bot (send_gif lets the raw TelegramBadRequest through):
                 # offer a deep link that delivers it in DM instead. Either way it's the chat's setting, not our bug.
                 if "not enough rights" not in str(e.message):
                     raise
@@ -245,52 +171,10 @@ class MediaSender:
                     raise BotError(code=ErrorCode.SEND_ERROR, message="Incomplete paid media delivery")
                 await on_delivered()
 
-            if sent_all:
-                from utils.message_context import save_message_context
-                from utils.recent_downloads import extract_media_from_message, push_recent_download
-
-                user_id = message.from_user.id if message.from_user else None
-                ctx_payload = {
-                    "cache_key": cache_key,
-                    "service": service,
-                    "original_url": getattr(message, "text", None),
-                    "user_id": user_id,
-                }
-                for sm in sent_all:
-                    if sm and hasattr(sm, "message_id"):
-                        await save_message_context(sm.chat.id, sm.message_id, ctx_payload)
-
-                if user_id:
-                    saved_count = 0
-                    for sm in sent_all:
-                        if sm and hasattr(sm, "message_id"):
-                            fid, mtype, ftitle = extract_media_from_message(sm)
-                            if fid and mtype in ("video", "photo", "gif"):
-                                await push_recent_download(
-                                    user_id=user_id,
-                                    file_id=fid,
-                                    media_type=mtype,
-                                    title=ftitle or caption,
-                                )
-                                saved_count += 1
-                                if saved_count >= 2:
-                                    break
+            await record_message_history(message, sent_all, cache_key, service, caption)
 
             # 7. Реакции (оригинальная реакция Шарлотки на скачанный контент)
-            if not skip_reaction:
-                if settings.profile.reactions:
-                    emoji_pool = (
-                        REACTION_EMOJIS + NEGATIVITY_EMOJIS
-                        if settings.profile.negativity
-                        else REACTION_EMOJIS
-                    )
-                    from utils.effects import react_safe
-                    await react_safe(message, random.choice(emoji_pool))
-                else:
-                    try:
-                        await message.react([])
-                    except Exception:
-                        logger.debug("best-effort call failed", exc_info=True)
+            await apply_reaction(message, settings, skip_reaction)
 
             # 8. Если дамп упал, но юзеру доставили (сгенерировался file_id), сохраняем кэш постфактум
             if not dump_success and cache_key and db_session and service:
@@ -299,11 +183,7 @@ class MediaSender:
                 )
 
             # 9. Логируем успешную отправку в статистику
-            if db_session and service:
-                service_enum = get_service_enum(service)
-                if service_enum:
-                    user_id = message.from_user.id if message.from_user else message.chat.id
-                    await log_download_event(db_session, user_id, service_enum, "success")
+            await record_success(message, db_session, service)
 
             logger.info(f"Successfully sent all media to chat {message.chat.id}")
 

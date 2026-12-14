@@ -36,7 +36,6 @@ class TelegramSender:
         method = getattr(target_obj, method_name)
         return await method(**kwargs)
 
-
     async def send_media_group(
         self,
         message: types.Message,
@@ -159,7 +158,6 @@ class TelegramSender:
 
         return all_sent
 
-
     async def send_audio(
         self,
         message: types.Message,
@@ -226,7 +224,6 @@ class TelegramSender:
                     audio.full_cover_file_id = sent_cover.document.file_id
 
         return sent_msg
-
 
     async def send_gif(
         self,

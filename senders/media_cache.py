@@ -159,7 +159,6 @@ class MediaCache:
 
         return True
 
-
     async def save(
         self,
         content: List[MediaContent],
