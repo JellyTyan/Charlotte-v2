@@ -139,6 +139,8 @@ async def on_shutdown(dispatcher):
     data["_shutdown_done"] = True
     logger = data["logger"]
     await stop_scheduled_tasks(data.pop("scheduled_tasks", []))
+    from handlers.admin_panel.background import stop as stop_admin_tasks
+    await stop_admin_tasks()
     metrics_server = data.pop("metrics_server", None)
     if metrics_server is not None:
         try:

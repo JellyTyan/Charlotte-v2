@@ -2,67 +2,94 @@
 import logging
 import datetime
 import asyncio
+import secrets
+import time
 from aiogram import types, Bot
-from aiogram.enums import ParseMode
 from aiogram.fsm.context import FSMContext
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
 from aiogram.exceptions import TelegramRetryAfter, TelegramForbiddenError, TelegramBadRequest
 from sqlalchemy.ext.asyncio import AsyncSession
 from storage.db.repositories.membership import get_list_user_ids, get_news_subscribers_ids, get_all_chat_ids
 from states import NewsSpamGroup
-from utils import escape_markdown
+from . import background
 from .shared import admin_router, show
 
 logger = logging.getLogger("handlers.admin")
 
+BROADCAST_TTL = 600
+MAX_TEXT_LENGTH = 3500
+MAX_RETRIES = 3
+
+
 @admin_router.callback_query(lambda c: c.data == "admin_panel_news")
 async def admin_panel_news(callback: CallbackQuery, state: FSMContext):
-    await callback.answer()
+    if background.is_running("broadcast"):
+        await callback.answer("A broadcast is already running.", show_alert=True)
+        return
+    await state.clear()
     await state.set_state(NewsSpamGroup.news_spam)
-    text = "Send a message with the news"
+    await show(callback, "Send plain text for the news (up to 3500 characters).",
+               InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Cancel", callback_data="admin_panel_back")]]))
+    await callback.answer()
 
-    await show(callback, text)
 
 @admin_router.message(NewsSpamGroup.news_spam)
 async def proccess_spam_news(message: types.Message, state: FSMContext) -> None:
-    escaped_text = escape_markdown(str(message.text))
-    text = "Are you sure you want to send such a message?\n" f"> {escaped_text}"
-
-    kb = InlineKeyboardMarkup(inline_keyboard=[
-        [
-            InlineKeyboardButton(text="To subscribers", callback_data="news_spam_subscribers"),
-            InlineKeyboardButton(text="Force to all", callback_data="news_spam_force_all"),
-        ],
-        [
-            InlineKeyboardButton(text="Cancel", callback_data="news_spam_decline"),
-        ]
-    ])
-
-    await state.update_data(message_text=escaped_text)
+    text = message.text
+    if not text or not text.strip() or len(text.encode("utf-16-le")) // 2 > MAX_TEXT_LENGTH:
+        await message.answer("Send 1–3500 characters of plain text.")
+        return
+    token = secrets.token_hex(12)
+    await state.update_data(message_text=text, news_token=token, news_expires=time.time() + BROADCAST_TTL)
     await state.set_state(NewsSpamGroup.accept_news_spam)
-    await message.answer(
-        text, reply_markup=kb, parse_mode=ParseMode.MARKDOWN_V2
-    )
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="To subscribers", callback_data=f"news_send:sub:{token}")],
+        [InlineKeyboardButton(text="Force to all users and groups", callback_data=f"news_send:all:{token}")],
+        [InlineKeyboardButton(text="Cancel", callback_data=f"news_cancel:{token}")],
+    ])
+    await message.answer("Broadcast preview (plain text; expires in 10 minutes):\n\n" + text,
+                         reply_markup=kb, parse_mode=None)
 
-@admin_router.callback_query(lambda c: c.data in ["news_spam_subscribers", "news_spam_force_all"])
-async def process_spam_news_to_chats(callback: CallbackQuery, state: FSMContext, db_session: AsyncSession) -> None:
+
+async def _draft(state: FSMContext, token: str):
     data = await state.get_data()
-    chat_id = callback.from_user.id
-    message_text = data.get("message_text", "")
+    if (await state.get_state() != NewsSpamGroup.accept_news_spam.state
+            or data.get("news_token") != token or time.time() >= data.get("news_expires", 0)
+            or not data.get("message_text")):
+        return None
+    return data["message_text"]
 
-    await callback.answer("Mailing list started")
-    await state.clear()
 
-    if callback.data == "news_spam_subscribers":
+@admin_router.callback_query(lambda c: c.data and (c.data.startswith("news_send:") or c.data in {"news_spam_subscribers", "news_spam_force_all"}))
+async def process_spam_news_to_chats(callback: CallbackQuery, state: FSMContext, db_session: AsyncSession) -> None:
+    parts = callback.data.split(":")
+    if len(parts) != 3 or parts[1] not in {"sub", "all"}:
+        await callback.answer("Old confirmation. Create a new draft.", show_alert=True)
+        return
+    message_text = await _draft(state, parts[2])
+    if message_text is None:
+        await callback.answer("Confirmation expired or already used.", show_alert=True)
+        return
+    if background.is_running("broadcast"):
+        await callback.answer("A broadcast is already running.", show_alert=True)
+        return
+    if parts[1] == "sub":
         user_ids = await get_news_subscribers_ids(db_session)
     else:
-        user_ids = await get_list_user_ids(db_session)
-        chat_ids = await get_all_chat_ids(db_session)
-        user_ids.extend(chat_ids)
+        user_ids = await get_list_user_ids(db_session) + await get_all_chat_ids(db_session)
+    sender_id = callback.from_user.id
+    user_ids = [uid for uid in dict.fromkeys(user_ids) if uid != sender_id]
+    await db_session.commit()
+    await state.clear()
+    if not user_ids:
+        await callback.answer("No eligible recipients.", show_alert=True)
+        return
+    if background.start("broadcast", lambda: _run_broadcast(callback.bot, sender_id, user_ids, message_text)):
+        logger.info("Admin broadcast started: actor=%s audience=%s recipients=%s", sender_id, parts[1], len(user_ids))
+        await callback.answer(f"Broadcast started: {len(user_ids)} recipients")
+        await show(callback, f"Broadcast started for {len(user_ids)} recipients.",
+                   InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Back", callback_data="admin_panel_back")]]))
 
-    asyncio.create_task(
-        _run_broadcast(callback.bot, chat_id, user_ids, message_text)
-    )
 
 async def _run_broadcast(bot: Bot, sender_id: int, user_ids: list[int], message_text: str) -> None:
     start_time = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -70,8 +97,6 @@ async def _run_broadcast(bot: Bot, sender_id: int, user_ids: list[int], message_
     error_send = 0
 
     for user_id in user_ids:
-        if user_id == sender_id:
-            continue
 
         if await send_message_safe(bot, user_id, message_text):
             success_send += 1
@@ -97,7 +122,8 @@ async def _run_broadcast(bot: Bot, sender_id: int, user_ids: list[int], message_
         error_send=error_send,
     )
 
-    await bot.send_message(chat_id=sender_id, text=done_message)
+    logger.info("Admin broadcast finished: actor=%s sent=%s failed=%s", sender_id, success_send, error_send)
+    await bot.send_message(chat_id=sender_id, text=done_message, parse_mode=None)
 
 async def _remember_gone(chat_id: int, reason: str) -> None:
     """Broadcasts run as a background task without the request's db_session."""
@@ -118,36 +144,34 @@ async def send_message_safe(bot: Bot, user_id: int, text: str) -> bool:
     Функция отправки сообщения с обработкой ошибок и ретраями.
     Возвращает True, если отправлено успешно, иначе False.
     """
-    try:
-        await bot.send_message(chat_id=user_id, text=text, parse_mode=ParseMode.MARKDOWN_V2)
-        return True
+    for attempt in range(MAX_RETRIES + 1):
+        try:
+            await bot.send_message(chat_id=user_id, text=text, parse_mode=None)
+            return True
+        except TelegramRetryAfter as e:
+            logger.warning("Broadcast rate limited; retry_after=%s", e.retry_after)
+            if attempt == MAX_RETRIES:
+                return False
+            await asyncio.sleep(e.retry_after)
+        except TelegramForbiddenError as e:
+            await _remember_gone(user_id, e.message)
+            return False
+        except TelegramBadRequest as e:
+            logger.debug("Broadcast bad request for %s: %s", user_id, e)
+            return False
+        except Exception:
+            logger.exception("Broadcast send failed for %s", user_id)
+            return False
+    return False
 
-    except TelegramRetryAfter as e:
-        # Если словили лимит, ждем указанное время и пробуем снова (рекурсия)
-        logger.warning(f"Rate limit hit for user {user_id}, waiting {e.retry_after}s")
-        await asyncio.sleep(e.retry_after)
-        return await send_message_safe(bot, user_id, text)
 
-    except TelegramForbiddenError as e:
-        # Пользователь заблокировал бота / бота выгнали из чата — отмечаем, через 30 дней запись удалится
-        await _remember_gone(user_id, e.message)
-        return False
-
-    except TelegramBadRequest as e:
-        # Ошибка запроса (например, чат не найден)
-        logger.debug(f"Bad request for user {user_id}: {e}")
-        return False
-
-    except Exception as e:
-        # Любая другая непредвиденная ошибка
-        logger.error(f"Unexpected error sending message to {user_id}: {e}")
-        return False
-
-@admin_router.callback_query(lambda c: c.data == "news_spam_decline")
+@admin_router.callback_query(lambda c: c.data and (c.data.startswith("news_cancel:") or c.data == "news_spam_decline"))
 async def decline_spam_news(callback: CallbackQuery, state: FSMContext) -> None:
-    try:
-        await callback.message.delete()
-    except TelegramBadRequest:
-        pass
+    token = callback.data.removeprefix("news_cancel:")
+    if not callback.data.startswith("news_cancel:") or await _draft(state, token) is None:
+        await callback.answer("Confirmation expired or already used.", show_alert=True)
+        return
     await state.clear()
-    await callback.answer()
+    await callback.answer("Cancelled")
+    await show(callback, "Broadcast cancelled.",
+               InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Back", callback_data="admin_panel_back")]]))

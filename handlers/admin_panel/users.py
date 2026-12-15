@@ -11,7 +11,7 @@ from storage.db.repositories.premium import toggle_lifetime_premium, grant_spons
 from storage.db.repositories.users import get_user
 from storage.db.repositories.saves import get_user_saves_count
 from storage.db.repositories.moderation import is_user_public_saves_banned, ban_user, unban_user, ban_user_from_public_saves, unban_user_from_public_saves
-from .confirmation import parse_positive_id, parse_action
+from .confirmation import parse_positive_id, parse_action, create_confirmation, consume_confirmation
 from .shared import admin_router, AdminStates, notify_premium_granted, show
 
 logger = logging.getLogger("handlers.admin")
@@ -75,7 +75,7 @@ async def process_user_info(message: types.Message, state: FSMContext, db_sessio
     await message.answer(text, parse_mode=ParseMode.HTML, reply_markup=kb)
 
 @admin_router.callback_query(lambda c: c.data and c.data.startswith("admin_user:"))
-async def user_card_action(callback: CallbackQuery, db_session: AsyncSession, i18n: TranslatorRunner):
+async def user_card_action(callback: CallbackQuery, state: FSMContext, db_session: AsyncSession, i18n: TranslatorRunner):
     parsed = parse_action(callback.data, "admin_user", {"grant30", "lifetime", "ban", "saves_ban", "refresh"})
     if parsed is None:
         await callback.answer("Invalid action.", show_alert=True)
@@ -87,6 +87,39 @@ async def user_card_action(callback: CallbackQuery, db_session: AsyncSession, i1
     if not await get_user(db_session, user_id):
         await callback.answer("User no longer exists.", show_alert=True)
         return
+    if action == "refresh":
+        await state.clear()
+        text, kb = await render_user_card(db_session, user_id)
+        await show(callback, text, kb)
+        await callback.answer()
+        return
+    token = await create_confirmation(state, f"user:{action}:{user_id}")
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Confirm", callback_data=f"au:{action}:{user_id}:{token}")],
+        [InlineKeyboardButton(text="Cancel", callback_data=f"admin_user:refresh:{user_id}")],
+    ])
+    await show(callback, f"<b>Confirm {action}</b> for user <code>{user_id}</code>.\nExpires in 10 minutes.", kb)
+    await callback.answer()
+
+
+@admin_router.callback_query(lambda c: c.data and c.data.startswith("au:"))
+async def confirm_user_action(callback: CallbackQuery, state: FSMContext, db_session: AsyncSession, i18n: TranslatorRunner):
+    parts = callback.data.split(":")
+    parsed = parse_action(":".join(parts[:3]), "au", {"grant30", "lifetime", "ban", "saves_ban"})
+    if len(parts) != 4 or parsed is None:
+        await callback.answer("Invalid action.", show_alert=True)
+        return
+    action, user_id = parsed
+    if not await consume_confirmation(state, f"user:{action}:{user_id}", parts[3]):
+        await callback.answer("Confirmation expired or already used.", show_alert=True)
+        return
+    if action == "ban" and user_id == callback.from_user.id:
+        await callback.answer("You cannot ban your own administrator account.", show_alert=True)
+        return
+    if not await get_user(db_session, user_id):
+        await callback.answer("User no longer exists.", show_alert=True)
+        return
+    await callback.answer("Applying…")
     toast = None
 
     if action == "grant30":
@@ -120,5 +153,4 @@ async def user_card_action(callback: CallbackQuery, db_session: AsyncSession, i1
     # Commit before re-reading so the card (and the user cache) shows the new state
     await db_session.commit()
     text, kb = await render_user_card(db_session, user_id)
-    await show(callback, text, kb)
-    await callback.answer(toast)
+    await show(callback, f"<b>{toast}</b>\n\n" + text, kb)

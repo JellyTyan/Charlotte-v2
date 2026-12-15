@@ -2,7 +2,6 @@
 import logging
 import os
 import datetime
-import asyncio
 from aiogram.enums import ParseMode
 from aiogram.fsm.context import FSMContext
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
@@ -14,6 +13,7 @@ from storage.cache.redis_client import cache_get
 from tasks import membership_check
 from tasks.membership_check import LAST_KEY as LAST_CHECK_KEY
 from .confirmation import create_confirmation, consume_confirmation
+from . import background
 from .shared import admin_router, show, statistic_kb
 
 logger = logging.getLogger("handlers.admin")
@@ -76,7 +76,7 @@ def _fmt_check_date(check: dict) -> str:
 
 @admin_router.callback_query(lambda c: c.data == "statistic_membership_check")
 async def admin_membership_check(callback: CallbackQuery) -> None:
-    if await membership_check.is_running():
+    if background.is_running("membership") or await membership_check.is_running():
         await callback.answer("Check is already running", show_alert=True)
         return
     await callback.answer("Started")
@@ -92,11 +92,11 @@ async def admin_membership_check(callback: CallbackQuery) -> None:
         try:
             result = await membership_check.run_check(callback.bot, progress)
             await status.edit_text(membership_check.format_report(result), parse_mode=ParseMode.HTML)
-        except Exception as e:
+        except Exception:
             logger.exception("Membership check failed")
-            await status.edit_text(f"❌ Check failed: {e}")
+            await status.edit_text("❌ Check failed. See server logs.")
 
-    asyncio.create_task(run())
+    background.start("membership", run)
 
 @admin_router.callback_query(lambda c: c.data == "statistic_top_services")
 async def admin_panel_top_services(callback: CallbackQuery, state: FSMContext, db_session: AsyncSession):
