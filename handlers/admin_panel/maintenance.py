@@ -103,9 +103,9 @@ async def confirm_clear_db_cache(callback: CallbackQuery, state: FSMContext, db_
     await callback.answer("Clearing cache…")
     cleared_count = await clear_all_media_cache(db_session)
     await db_session.commit()
-    
+
     text = f"✅ Кеш успешно сброшен!\nУдалено записей: <b>{cleared_count}</b>"
-    
+
     logger.info("Admin cleared media cache: actor=%s rows=%s", callback.from_user.id, cleared_count)
     await show(callback, text, panel_kb)
 

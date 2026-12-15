@@ -82,3 +82,18 @@ class RepositoryOperationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((event.user_id, event.status, event.service_name), (42, 'success', 'youtube'))
         session.add.assert_called_once_with(event)
         session.commit.assert_not_awaited()
+
+    async def test_moderation_is_conditional_and_can_share_transaction(self):
+        session = AsyncMock()
+        result = Mock()
+        result.scalar_one_or_none.return_value = None
+        session.execute.return_value = result
+        self.assertIsNone(await crud.moderate_public_save(session, 7, approve=False, commit=False))
+        sql = str(session.execute.await_args.args[0].compile(dialect=postgresql.dialect()))
+        self.assertIn('UPDATE user_saves', sql)
+        self.assertIn('user_saves.is_public IS true', sql)
+        self.assertIn('user_saves.is_approved IS false', sql)
+        self.assertIn('RETURNING', sql)
+        session.commit.assert_not_awaited()
+        await crud.moderate_public_save(session, 7, approve=True)
+        session.commit.assert_awaited_once()

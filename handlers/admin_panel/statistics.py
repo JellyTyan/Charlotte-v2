@@ -173,7 +173,7 @@ async def admin_panel_service_usage(callback: CallbackQuery, state: FSMContext, 
 
     for service, total, success, failed, unique_users in stats:
         success_rate = (success / total * 100) if total > 0 else 0
-        
+
         service_lower = service.lower()
         if service_lower in music_platforms:
             cached_count = total_music_cache
