@@ -117,23 +117,23 @@ class TaskTests(unittest.IsolatedAsyncioTestCase):
         for exc in results:
             self.assertIsInstance(exc, BotError)
             self.assertEqual(exc.code, ErrorCode.DOWNLOAD_CANCELLED)
-        self.assertFalse(tm._user_locks)
-        self.assertFalse(tm._scopes)
+        self.assertFalse(tm._scheduler._user_locks)
+        self.assertFalse(tm._scheduler.scopes._scopes)
         self.assertFalse(await tm.cancel_user(1))
         self.assertEqual(await tm.run_download(1, "url", fresh()), 42)
 
     async def test_external_cancellation_releases_waiting_user_lock(self):
         tm = manager_module.TaskManager()
         async def waiter():
-            async with tm._user_lock(1):
+            async with tm._scheduler._user_lock(1):
                 self.fail("cancelled waiter acquired lock")
-        async with tm._user_lock(1):
+        async with tm._scheduler._user_lock(1):
             task = asyncio.create_task(waiter())
             await asyncio.sleep(0)
             task.cancel()
             with self.assertRaises(asyncio.CancelledError):
                 await task
-        self.assertFalse(tm._user_locks)
+        self.assertFalse(tm._scheduler._user_locks)
 
     async def test_playlist_scope_remembers_cancel_between_tracks(self):
         tm = manager_module.TaskManager()
@@ -143,7 +143,7 @@ class TaskTests(unittest.IsolatedAsyncioTestCase):
             async with tm.download_scope(1):
                 self.assertTrue(tm.is_cancelled(1))
         self.assertFalse(tm.is_cancelled(1))
-        self.assertFalse(tm._scopes)
+        self.assertFalse(tm._scheduler.scopes._scopes)
 
     async def test_cancel_during_enqueue_uses_returned_task_id(self):
         tm = manager_module.TaskManager()
@@ -166,7 +166,7 @@ class TaskTests(unittest.IsolatedAsyncioTestCase):
                     await asyncio.wait_for(task, 1)
                 self.assertEqual(ctx.exception.code, ErrorCode.DOWNLOAD_CANCELLED)
         self.assertEqual(paths, ["/enqueue", "/cancel/actual-id"])
-        self.assertFalse(tm._scopes)
+        self.assertFalse(tm._scheduler.scopes._scopes)
 
 
 # Load the real SQLAlchemy models and CRUD without initializing the production DB/Redis clients.

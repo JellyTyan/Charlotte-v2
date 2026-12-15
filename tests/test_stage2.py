@@ -36,12 +36,12 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
         finally:
             stop.set()
             await asyncio.gather(first, *([second] if second else []))
-        self.assertEqual(tm._scope_count, 0)
+        self.assertEqual(tm.metrics_snapshot()["admitted"], 0)
         async with tm.download_scope(3) as scope:
             async with tm.download_scope(3) as nested:
                 self.assertIs(scope, nested)
-                self.assertEqual(tm._scope_count, 1)
-        self.assertEqual(tm._scope_count, 0)
+                self.assertEqual(tm.metrics_snapshot()["admitted"], 1)
+        self.assertEqual(tm.metrics_snapshot()["admitted"], 0)
 
     async def test_rejected_legacy_coroutine_is_closed(self):
         tm = manager_module.TaskManager(max_active=1, max_pending=0, max_per_user=1)
@@ -62,7 +62,7 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
         finally:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
-        self.assertEqual(tm._scope_count, 0)
+        self.assertEqual(tm.metrics_snapshot()["admitted"], 0)
 
 
 class DatabaseTests(unittest.IsolatedAsyncioTestCase):

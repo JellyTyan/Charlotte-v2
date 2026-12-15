@@ -100,8 +100,8 @@ class BurstAdmissionTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(manager.metrics_snapshot()['admitted'], 0)
             self.assertEqual(manager.metrics_snapshot()['waiting'], 0)
             self.assertEqual(manager.metrics_snapshot()['active'], 0)
-            self.assertFalse(manager._user_locks)
-            self.assertFalse(manager._scopes)
+            self.assertFalse(manager._scheduler._user_locks)
+            self.assertFalse(manager._scheduler.scopes._scopes)
         finally:
             gate.set()
             for task in tasks:
