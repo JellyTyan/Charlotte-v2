@@ -16,7 +16,6 @@ from utils import extract_url
 from modules.services._music_collections import dispatch_music, fetch_metadata
 from modules.services._music_tracks import (
     cache_check as cache_check,
-    fetch_core_download as _fetch_core_download,
     process_music_track,
 )
 
@@ -24,12 +23,6 @@ spotify_router = Router(name="spotify")
 logger = logging.getLogger(__name__)
 
 SPOTIFY_REGEX = r"https?://(?:open\.spotify\.com/(?:intl-[\w-]+/)?(track|playlist|album)/([\w-]+)|spotify\.link/\w+)"
-
-
-async def fetch_core_download(
-    http_client: httpx.AsyncClient, payload: dict, url: str
-) -> dict:
-    return await _fetch_core_download(http_client, payload, url, Services.SPOTIFY)
 
 
 async def process_track(

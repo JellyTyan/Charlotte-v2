@@ -8,6 +8,7 @@ from aiogram.types import Message
 from fluentogram import TranslatorRunner
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.config import settings
 from models.errors import BotError, ErrorCode
 from models.service_list import Services
 from models.settings import ChatSettingsJson, UserSettingsJson
@@ -23,7 +24,7 @@ async def fetch_metadata(
     async with action_sender.choose_sticker(bot=message.bot, chat_id=message.chat.id):
         await db_session.commit()  # Release the DB connection before core I/O.
         response = await http_client.post(
-            "http://lossless-core:7856/metadata", json={"url": url}
+            f"{settings.LOSSLESS_CORE_URL.rstrip('/')}/metadata", json={"url": url}
         )
         return handle_lossless_response(response, url, service)
 

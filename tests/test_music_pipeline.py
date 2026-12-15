@@ -1,5 +1,6 @@
 """Music handler regression tests without Telegram, Core or a database."""
 import asyncio
+import json
 import re
 import unittest
 from contextlib import asynccontextmanager
@@ -7,10 +8,13 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import AsyncMock, Mock, patch
 
+import httpx
+
 from models.errors import BotError, ErrorCode
 from models.service_list import Services
 from models.settings import ChatSettingsJson, UserSettingsJson
-from test_stage1 import load, module, manager_module
+from core.metrics import metrics
+from test_stage1 import load, module, manager_module, patched_modules, task_modules
 
 
 @asynccontextmanager
@@ -48,7 +52,7 @@ statistics = AsyncMock()
 user_settings = AsyncMock()
 chat_settings = AsyncMock()
 resolve = AsyncMock()
-settings = NS(LOSSLESS_CORE_URL='http://lossless-custom')
+settings = NS(LOSSLESS_CORE_URL='http://lossless-custom/')
 dependencies = {
     'aiogram': module('aiogram', F=NS(text=NS(regexp=lambda expr: expr)), Router=Router),
     'aiogram.enums': module('aiogram.enums', ParseMode=NS(HTML='HTML')),
@@ -169,14 +173,129 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
                 manager.run_media_download.assert_awaited_once()
         sender.send.assert_not_awaited()
 
-    async def test_deezer_uses_legacy_endpoint_and_payload(self):
-        self.http.post.return_value = {**RESULT, 'download_type': 'lossless'}
+    async def test_selectable_services_share_queued_transport(self):
+        manager.run_media_download.return_value = {**RESULT, 'download_type': 'lossless'}
+        for name, service in [('spotify', Services.SPOTIFY), ('apple_music', Services.APPLE_MUSIC),
+                              ('deezer', Services.DEEZER)]:
+            with self.subTest(name=name):
+                manager.run_media_download.reset_mock()
+                await self.track(name, True)
+                manager.run_media_download.assert_awaited_once_with(
+                    user_id=1, url='url', service=service,
+                    payload={'isrc': 'ISRC', 'search_query': 'Artist - Track', 'lossless': True,
+                             'user_id': 1, 'url': 'url'},
+                    http_client=self.http, base_url=settings.LOSSLESS_CORE_URL,
+                )
+                self.assertEqual(sender.send.await_args.kwargs['cache_key'], 'ISRC:lossless')
+        self.http.post.assert_not_awaited()
+        manager.run_download.assert_not_awaited()
+
+    async def test_deezer_lossless_fallback_uses_queued_transport(self):
+        manager.run_media_download.side_effect = [BotError(ErrorCode.NOT_FOUND), RESULT]
         await self.track('deezer', True)
-        self.http.post.assert_awaited_once_with('http://lossless-core:7856/download',
-            json={'isrc': 'ISRC', 'search_query': 'Artist - Track', 'lossless': True}, timeout=600)
-        manager.run_media_download.assert_not_awaited()
-        manager.run_download.assert_awaited_once()
-        self.assertEqual(sender.send.await_args.kwargs['cache_key'], 'ISRC:lossless')
+        self.assertEqual([x.kwargs['payload']['lossless'] for x in manager.run_media_download.await_args_list], [True, False])
+        self.assertTrue(all(x.kwargs['service'] == Services.DEEZER for x in manager.run_media_download.await_args_list))
+        self.assertEqual(sender.send.await_args.kwargs['cache_key'], 'ISRC:default')
+        self.http.post.assert_not_awaited()
+        manager.run_download.assert_not_awaited()
+
+    async def test_deezer_real_manager_redis_result_and_metrics(self):
+        tm = manager_module.TaskManager()
+        core = task_modules['core_client']
+        backend = 'http://lossless'
+        redis = NS(get=AsyncMock(return_value=json.dumps({'status': 'completed', 'data': RESULT})))
+        dependencies = {'storage.cache.redis_client': module('storage.cache.redis_client',
+                        media_redis_client=redis, redis_client=None)}
+        calls = []
+
+        def respond(request):
+            calls.append((str(request.url), json.loads(request.content)))
+            return httpx.Response(202, json={'task_id': 'deezer-job'})
+
+        key = ('charlotte_core_operation_duration_seconds',
+               (('backend', 'lossless'), ('outcome', 'success'), ('service', 'Deezer')))
+        before = metrics.histograms.get(key, ([0], 0))[0][-1]
+        progress = Mock(close=AsyncMock())
+        with patched_modules(dependencies), patch.object(tracks, 'task_manager', tm), \
+             patch.object(settings, 'LOSSLESS_CORE_URL', backend), \
+             patch.object(core.StatusMessage, 'from_context', return_value=progress):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+                self.http = client
+                self.assertTrue(await self.track('deezer'))
+        self.assertEqual(calls, [(backend + '/enqueue', {'isrc': 'ISRC', 'search_query': 'Artist - Track',
+                         'lossless': False, 'user_id': 1, 'url': 'url'})])
+        redis.get.assert_awaited_once_with('lossless:result:deezer-job')
+        progress.close.assert_awaited_once()
+        self.assertEqual(metrics.histograms[key][0][-1], before + 1)
+        self.assertEqual(sender.send.await_args.kwargs['cache_key'], 'ISRC:default')
+        self.assertEqual(tm.metrics_snapshot()['active'], 0)
+        self.assertEqual(tm.metrics_snapshot()['admitted'], 0)
+
+    async def test_deezer_real_manager_http_status_fallback(self):
+        tm = manager_module.TaskManager()
+        core = task_modules['core_client']
+        dependencies = {'storage.cache.redis_client': module('storage.cache.redis_client',
+                        media_redis_client=None, redis_client=None)}
+        calls = []
+
+        def respond(request):
+            calls.append((request.method, request.url.path))
+            if request.url.path == '/enqueue':
+                return httpx.Response(202, json={'task_id': 'deezer-job'})
+            return httpx.Response(200, json={'status': 'done', 'data': RESULT})
+
+        progress = Mock(update=AsyncMock(), close=AsyncMock())
+        with patched_modules(dependencies), patch.object(tracks, 'task_manager', tm), \
+             patch.object(settings, 'LOSSLESS_CORE_URL', 'http://lossless'), \
+             patch.object(core.StatusMessage, 'from_context', return_value=progress):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+                self.http = client
+                self.assertTrue(await self.track('deezer'))
+        self.assertEqual(calls, [('POST', '/enqueue'), ('GET', '/status/deezer-job')])
+        progress.update.assert_awaited_once()
+        progress.close.assert_awaited_once()
+        self.assertEqual(sender.send.await_args.kwargs['cache_key'], 'ISRC:default')
+        self.assertFalse(tm.is_user_busy(1))
+
+    async def test_deezer_real_manager_cancel_stops_lossless_without_fallback(self):
+        tm = manager_module.TaskManager()
+        core = task_modules['core_client']
+        started, release = asyncio.Event(), asyncio.Event()
+        calls = []
+        redis = NS(get=AsyncMock(return_value=None))
+        dependencies = {'storage.cache.redis_client': module('storage.cache.redis_client',
+                        media_redis_client=redis, redis_client=None)}
+
+        async def respond(request):
+            calls.append((request.method, request.url.path))
+            if request.url.path == '/enqueue':
+                started.set()
+                await release.wait()
+                return httpx.Response(202, json={'task_id': 'deezer-job'})
+            return httpx.Response(200)
+
+        progress = Mock(close=AsyncMock())
+        with patched_modules(dependencies), patch.object(tracks, 'task_manager', tm), \
+             patch.object(settings, 'LOSSLESS_CORE_URL', 'http://lossless'), \
+             patch.object(core.StatusMessage, 'from_context', return_value=progress):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+                self.http = client
+                task = asyncio.create_task(self.track('deezer', True))
+                try:
+                    await asyncio.wait_for(started.wait(), 1)
+                    self.assertTrue(await tm.cancel_user(1))
+                    release.set()
+                    with self.assertRaises(BotError) as ctx:
+                        await asyncio.wait_for(task, 1)
+                    self.assertEqual(ctx.exception.code, ErrorCode.DOWNLOAD_CANCELLED)
+                finally:
+                    if not task.done():
+                        task.cancel()
+                        await asyncio.gather(task, return_exceptions=True)
+        self.assertEqual(calls, [('POST', '/enqueue'), ('POST', '/cancel/deezer-job')])
+        sender.send.assert_not_awaited()
+        progress.close.assert_awaited_once()
+        self.assertFalse(tm.is_user_busy(1))
 
     async def test_standard_only_service_preserves_quality_and_commit_count(self):
         manager.run_media_download.return_value = {**RESULT, 'download_type': 'lossless'}
@@ -260,6 +379,6 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
                 self.http.post.reset_mock(); self.db.commit.reset_mock()
                 with patch.object(handlers[name], 'process_track', new_callable=AsyncMock) as callback:
                     await getattr(handlers[name], handler)(self.message, None, self.i18n, self.db, self.http)
-                self.http.post.assert_awaited_once_with('http://lossless-core:7856/metadata', json={'url': expected})
+                self.http.post.assert_awaited_once_with('http://lossless-custom/metadata', json={'url': expected})
                 self.assertEqual(callback.await_args.args[-2:], (expected, 1))
                 self.assertEqual(self.db.commit.await_count, 1 if name == 'soundcloud' else 2)

@@ -16,7 +16,6 @@ from utils import extract_url
 from modules.services._music_collections import dispatch_music, fetch_metadata
 from modules.services._music_tracks import (
     cache_check as cache_check,
-    fetch_core_download as _fetch_core_download,
     process_music_track,
 )
 
@@ -24,12 +23,6 @@ deezer_router = Router(name="deezer")
 logger = logging.getLogger(__name__)
 
 DEEZER_REGEX = r"https?:\/\/(?:(?:www\.)?deezer\.com\/(?:[a-z]{2}\/)?(?:track|album|playlist)\/\d+|link\.deezer\.com\/s\/[A-Za-z0-9]+|deezer\.page\.link\/[A-Za-z0-9]+)"
-
-
-async def fetch_core_download(
-    http_client: httpx.AsyncClient, payload: dict, url: str
-) -> dict:
-    return await _fetch_core_download(http_client, payload, url, Services.DEEZER)
 
 
 async def process_track(
@@ -45,7 +38,6 @@ async def process_track(
         track_meta, message, db_session, http_client, original_url, user_id,
         service=Services.DEEZER, logger=logger, action_sender=ChatActionSender,
         lossless_mode=lossless_mode,
-        legacy_fetch=fetch_core_download,
     )
 
 

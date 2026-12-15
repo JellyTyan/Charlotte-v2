@@ -15,7 +15,6 @@ from utils import extract_url
 from modules.services._music_collections import dispatch_music, fetch_metadata
 from modules.services._music_tracks import (
     cache_check as cache_check,
-    fetch_core_download as _fetch_core_download,
     process_music_track,
 )
 
@@ -23,12 +22,6 @@ apple_router = Router(name="applemusic")
 logger = logging.getLogger(__name__)
 
 APPLE_REGEX = r"https?:\/\/music\.apple\.com\/(?:[a-z]{2}\/)?(?:album|playlist|song)\/\S+"
-
-
-async def fetch_core_download(
-    http_client: httpx.AsyncClient, payload: dict, url: str
-) -> dict:
-    return await _fetch_core_download(http_client, payload, url, Services.APPLE_MUSIC)
 
 
 async def process_track(

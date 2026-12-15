@@ -1,5 +1,8 @@
 # Stage 4.4: shared music pipeline
 
+> Historical Stage 4.4 baseline. Stage 4.4.1 supersedes the legacy
+> transport and endpoint details below; see [stage4.4.1.md](stage4.4.1.md).
+
 Five service routers retain their public handlers, regexes, URL normalization,
 settings lookup and `process_track` signatures. Shared helpers live in
 `modules/services/_music_tracks.py` (audio cache, quality selection, transport,

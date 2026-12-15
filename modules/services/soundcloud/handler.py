@@ -14,7 +14,6 @@ from utils import extract_url
 from modules.services._music_collections import dispatch_music, fetch_metadata
 from modules.services._music_tracks import (
     cache_check as cache_check,
-    fetch_core_download as _fetch_core_download,
     process_music_track,
 )
 
@@ -22,12 +21,6 @@ soundcloud_router = Router(name="soundcloud")
 logger = logging.getLogger(__name__)
 
 SOUNDCLOUD_REGEX = r"https?:\/\/(?:on\.soundcloud\.com\/[a-zA-Z0-9]+|soundcloud\.app\.goo\.gl\/[a-zA-Z0-9]+|(?:m\.|www\.)?soundcloud\.com\/[^\/\s]+\/(?:sets\/[^\/\s]+|[^\/\?\s]+))(?:\?\S+)?"
-
-
-async def fetch_core_download(
-    http_client: httpx.AsyncClient, payload: dict, url: str
-) -> dict:
-    return await _fetch_core_download(http_client, payload, url, Services.SOUNDCLOUD)
 
 
 async def process_track(

@@ -1,6 +1,5 @@
-"""Shared music track pipeline; preserve each service's download transport and quality policy."""
+"""Shared music track pipeline; use queued Core downloads and preserve service quality policies."""
 from pathlib import Path
-from collections.abc import Awaitable, Callable
 import logging
 
 import httpx
@@ -14,7 +13,6 @@ from models.service_list import Services
 from senders.media_sender import MediaSender
 from storage.db.repositories.media import get_media_cache
 from tasks.task_manager import DownloadQueueFull, task_manager
-from utils import handle_lossless_response
 
 
 async def cache_check(session: AsyncSession, cache_key: str) -> MediaContent | None:
@@ -33,14 +31,6 @@ async def cache_check(session: AsyncSession, cache_key: str) -> MediaContent | N
     return None
 
 
-async def fetch_core_download(http_client: httpx.AsyncClient, payload: dict, url: str, service: Services) -> dict:
-    """Legacy synchronous Core endpoint (still used by Deezer)."""
-    res = await http_client.post(
-        "http://lossless-core:7856/download", json=payload, timeout=600
-    )
-    return handle_lossless_response(res, url, service)
-
-
 async def process_music_track(
     track_meta: dict,
     message: Message,
@@ -54,7 +44,6 @@ async def process_music_track(
     action_sender,
     lossless_mode: bool | None = None,
     commit_before_download: bool = True,
-    legacy_fetch: Callable[[httpx.AsyncClient, dict, str], Awaitable[dict]] | None = None,
 ) -> bool:
     """None means standard-only; False/True means selectable quality.
 
@@ -82,16 +71,12 @@ async def process_music_track(
     search_query = f"{track_meta['artist']} - {track_meta['title']}"
 
     async def download(lossless: bool) -> dict:
-        payload = {"isrc": isrc, "search_query": search_query, "lossless": lossless}
-        if legacy_fetch is None:
-            payload.update(user_id=user_id, url=original_url)
+        payload = {
+            "isrc": isrc, "search_query": search_query, "lossless": lossless,
+            "user_id": user_id, "url": original_url,
+        }
         async with action_sender.record_voice(bot=message.bot, chat_id=message.chat.id):
             await db_session.commit()  # Release the DB connection before core I/O.
-            if legacy_fetch is not None:
-                return await task_manager.run_download(
-                    user_id=user_id, url=original_url,
-                    coro=legacy_fetch(http_client, payload, original_url),
-                )
             return await task_manager.run_media_download(
                 user_id=user_id, url=original_url, service=service,
                 payload=payload, http_client=http_client,
