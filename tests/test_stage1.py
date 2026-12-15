@@ -50,12 +50,26 @@ def load(name, path, dependencies):
     return mod
 
 
-manager_module = load("stage1_task_manager", "tasks/task_manager.py", {
+# Load the real task package under a private namespace; its extracted modules
+# must not retain mocked settings in the production tasks namespace.
+with patched_modules({
+    "stage1_tasks": module("stage1_tasks", __path__=[str(ROOT / "tasks")]),
     "core.config": module("core.config", settings=types.SimpleNamespace(
         MEDIA_CORE_URL="http://core", LOSSLESS_CORE_URL="http://lossless",
         DOWNLOAD_MAX_ACTIVE=10, DOWNLOAD_MAX_PENDING=50, DOWNLOAD_MAX_PER_USER=3)),
     "utils.progress": module("utils.progress", StatusMessage=Mock(from_context=Mock(return_value=None))),
-})
+}):
+    try:
+        manager_module = importlib.import_module("stage1_tasks.task_manager")
+        task_modules = {
+            name.rsplit(".", 1)[-1]: mod
+            for name, mod in sys.modules.items() if name.startswith("stage1_tasks.")
+        }
+    finally:
+        for name in tuple(sys.modules):
+            if name.startswith("stage1_tasks."):
+                del sys.modules[name]
+
 
 
 def redis_modules(result=None):

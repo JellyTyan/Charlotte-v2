@@ -1,0 +1,75 @@
+"""Interpret terminal Core responses and preserve BotError semantics."""
+from typing import Any, NoReturn, cast
+
+from models.errors import BotError, ErrorCode
+from models.service_list import Services
+
+from .core_contracts import TaskResponse
+
+MEDIA_CORE_ERROR_MAP: dict[str, ErrorCode] = {
+    "not_found": ErrorCode.NOT_FOUND,
+    "login_required": ErrorCode.PRIVATE_CONTENT,
+    "private_media": ErrorCode.PRIVATE_CONTENT,
+    "nsfw_not_allowed": ErrorCode.AGE_RESTRICTED,
+    "media_too_large": ErrorCode.LARGE_FILE,
+    "country_blocked": ErrorCode.REGION_RESTRICTED,
+    "members_only": ErrorCode.PRIVATE_CONTENT,
+    "invalid_url": ErrorCode.INVALID_URL,
+    "not_supported": ErrorCode.NOT_SUPPORTED,
+    "preview_only": ErrorCode.PREVIEW_ONLY,
+    "track_not_found": ErrorCode.NOT_FOUND,
+    "download_failed": ErrorCode.INTERNAL_ERROR,
+    "rate_limited": ErrorCode.RATE_LIMITED,
+    "internal_error": ErrorCode.INTERNAL_ERROR,
+    "auth_expired": ErrorCode.AUTH_EXPIRED,
+}
+
+
+def raise_media_core_error(err_data: TaskResponse, url: str, service: Services) -> NoReturn:
+    """Map media-core error code string to BotError and raise it."""
+    err_code_str = err_data.get("error", "internal_error")
+    code = MEDIA_CORE_ERROR_MAP.get(err_code_str, ErrorCode.INTERNAL_ERROR)
+    msg = err_data.get("message") or f"Download error: {err_code_str}"
+    is_critical = err_code_str in ("internal_error", "download_failed", "rate_limited", "auth_expired")
+    is_logged = err_code_str in ("internal_error", "not_found", "media_too_large", "download_failed", "rate_limited", "auth_expired")
+    if err_code_str == "auth_expired":
+        msg = f"🔑 Сгорели куки/аккаунты сервиса — замените их. {msg}"
+
+    raise BotError(
+        code=code,
+        url=url,
+        service=service,
+        message=msg,
+        is_logged=is_logged,
+        critical=is_critical,
+    )
+
+
+def handle_task_result(result_data: TaskResponse, url: str, service: Services) -> dict[str, Any]:
+    """Process a finished media-core task result dictionary."""
+    status = result_data.get("status")
+
+    if status in ("completed", "success", "done"):
+        return result_data.get("data", cast(dict[str, Any], result_data))
+    elif status == "failed":
+        raise_media_core_error(result_data, url, service)
+    elif status == "cancelled":
+        raise BotError(
+            code=ErrorCode.DOWNLOAD_CANCELLED,
+            url=url,
+            service=service,
+            message="Загрузка отменена пользователем.",
+            is_logged=False,
+            critical=False,
+        )
+    elif "items" in result_data:
+        return cast(dict[str, Any], result_data)
+    else:
+        raise BotError(
+            code=ErrorCode.INTERNAL_ERROR,
+            url=url,
+            service=service,
+            message=f"Unknown task status: {status}",
+            is_logged=True,
+            critical=True,
+        )
