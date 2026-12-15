@@ -148,7 +148,7 @@ class TestReportHandler(unittest.IsolatedAsyncioTestCase):
 
         db_session = AsyncMock()
 
-        with patch("handlers.admin.delete_media_cache", new_callable=AsyncMock) as mock_del:
+        with patch("handlers.admin_panel.maintenance.delete_media_cache", new_callable=AsyncMock) as mock_del:
             mock_del.return_value = True
             await admin_purge_cache_handler(cb, db_session)
 
