@@ -5,6 +5,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
 from sqlalchemy.ext.asyncio import AsyncSession
 from storage.db.repositories.moderation import ban_user, unban_user, list_of_banned_users
+from .confirmation import parse_positive_id
 from .shared import admin_router, AdminStates, show
 
 @admin_router.callback_query(lambda c: c.data == "admin_panel_banlist")
@@ -65,13 +66,17 @@ async def process_ban(message: types.Message, state: FSMContext, db_session: Asy
         return
     user_id_text = message_text.strip()
 
-    if not user_id_text.isdigit():
+    user_id = parse_positive_id(user_id_text)
+    if user_id is None:
         await message.answer("❌ Invalid user ID. Please send only numbers.")
         return
 
-    user_id = int(user_id_text)
 
+    if user_id == message.from_user.id:
+        await message.answer("You cannot ban your own administrator account.")
+        return
     await ban_user(session=db_session, user_id=user_id)
+    await db_session.commit()
 
     await message.answer(
         (
@@ -88,13 +93,14 @@ async def process_pardon(message: types.Message, state: FSMContext, db_session: 
         return
     user_id_text = message_text.strip()
 
-    if not user_id_text.isdigit():
+    user_id = parse_positive_id(user_id_text)
+    if user_id is None:
         await message.answer("❌ Invalid user ID. Please send only numbers.")
         return
 
-    user_id = int(user_id_text)
 
     await unban_user(session=db_session, user_id=user_id)
+    await db_session.commit()
 
     await message.answer(
         (

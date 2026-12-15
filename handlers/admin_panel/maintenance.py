@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from storage.db.repositories.settings import get_global_settings, toggle_global_blocked_service
 from storage.db.repositories.media import clear_all_media_cache, delete_media_cache
 from middlewares.service_block import SERVICE_PATTERNS
+from .confirmation import create_confirmation, consume_confirmation
 from .shared import admin_router, panel_kb, show
 
 logger = logging.getLogger("handlers.admin")
@@ -23,8 +24,8 @@ async def admin_panel_get_logs(callback: CallbackQuery, state: FSMContext):
             await message.delete()
         except TelegramBadRequest:
             pass
-    await message.bot.send_document(
-        chat_id=message.chat.id,
+    await callback.bot.send_document(
+        chat_id=callback.from_user.id,
         document=FSInputFile("logs/charlotte.log"),
         caption="Here's your logs"
     )
@@ -87,15 +88,32 @@ async def toggle_service(callback: CallbackQuery, db_session: AsyncSession):
 
 @admin_router.callback_query(lambda c: c.data == "admin_panel_clear_db_cache")
 async def admin_panel_clear_db_cache_handler(callback: CallbackQuery, state: FSMContext, db_session: AsyncSession):
+    token = await create_confirmation(state, "clear_cache")
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Confirm deletion", callback_data=f"admin_cache_confirm:{token}")],
+        [InlineKeyboardButton(text="Cancel", callback_data="admin_panel_back")],
+    ])
+    await show(callback, "<b>Delete the entire PostgreSQL media cache?</b>\n"
+               "Cached media will have to be downloaded again. Confirmation expires in 10 minutes.", kb)
+    await callback.answer()
+
+
+@admin_router.callback_query(lambda c: c.data and c.data.startswith("admin_cache_confirm:"))
+async def confirm_clear_db_cache(callback: CallbackQuery, state: FSMContext, db_session: AsyncSession):
+    token = callback.data.split(":", 1)[1]
+    if not await consume_confirmation(state, "clear_cache", token):
+        await callback.answer("Confirmation expired or already used.", show_alert=True)
+        return
+    await callback.answer("Clearing cache…")
     cleared_count = await clear_all_media_cache(db_session)
     await db_session.commit()
     
     text = f"✅ Кеш успешно сброшен!\nУдалено записей: <b>{cleared_count}</b>"
     
+    logger.info("Admin cleared media cache: actor=%s rows=%s", callback.from_user.id, cleared_count)
     await show(callback, text, panel_kb)
-    await callback.answer()
 
-@admin_router.callback_query(lambda c: c.data.startswith("purge_cache:"))
+@admin_router.callback_query(lambda c: c.data and c.data.startswith("purge_cache:"))
 async def admin_purge_cache_handler(callback: CallbackQuery, db_session: AsyncSession):
     token = callback.data.split("purge_cache:", 1)[1]
     from utils.message_context import resolve_purge_key
@@ -124,7 +142,7 @@ async def admin_purge_cache_handler(callback: CallbackQuery, db_session: AsyncSe
         except Exception:
             logger.debug("best-effort call failed", exc_info=True)
 
-    await callback.answer(f"Кэш для {cache_key} удалён!", show_alert=True)
+    await callback.answer(f"Кэш для {cache_key[:150]} удалён!", show_alert=True)
 
     # 3. Обновляем клавиатуру, помечая кнопку как выполненную
     if callback.message and isinstance(callback.message, types.Message) and callback.message.reply_markup:

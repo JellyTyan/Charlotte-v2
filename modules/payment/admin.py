@@ -1,4 +1,5 @@
 import logging
+from html import escape
 from aiogram import Router, Bot
 from aiogram.enums import ParseMode
 from aiogram.filters import Command
@@ -32,13 +33,13 @@ async def add_supporter_command(message: Message, db_session: AsyncSession):
     supporters = settings.get("supporters", [])
 
     if supporter_name in supporters:
-        await message.answer(f"⚠️ {supporter_name} is already in the supporters list.")
+        await message.answer(f"⚠️ {escape(supporter_name)} is already in the supporters list.")
         return
 
     supporters.append(supporter_name)
     await update_global_settings(db_session, "supporters", supporters)
 
-    await message.answer(f"✅ Added {supporter_name} to supporters list!")
+    await message.answer(f"✅ Added {escape(supporter_name)} to supporters list!")
 
 @admin_router.message(Command("remove_supporter"))
 async def remove_supporter_command(message: Message, db_session: AsyncSession):
@@ -53,13 +54,13 @@ async def remove_supporter_command(message: Message, db_session: AsyncSession):
     supporters = settings.get("supporters", [])
 
     if supporter_name not in supporters:
-        await message.answer(f"⚠️ {supporter_name} is not in the supporters list.")
+        await message.answer(f"⚠️ {escape(supporter_name)} is not in the supporters list.")
         return
 
     supporters.remove(supporter_name)
     await update_global_settings(db_session, "supporters", supporters)
 
-    await message.answer(f"✅ Removed {supporter_name} from supporters list!")
+    await message.answer(f"✅ Removed {escape(supporter_name)} from supporters list!")
 
 @admin_router.message(Command("list_supporters"))
 async def list_supporters_command(message: Message, db_session: AsyncSession):
@@ -72,7 +73,7 @@ async def list_supporters_command(message: Message, db_session: AsyncSession):
 
     text = "💝 <b>Supporters List:</b>\n\n"
     for idx, supporter in enumerate(supporters, 1):
-        text += f"{idx}. {supporter}\n"
+        text += f"{idx}. {escape(supporter)}\n"
 
     await message.answer(text, parse_mode=ParseMode.HTML)
 
@@ -115,12 +116,12 @@ async def refund_command(message: Message, bot: Bot, db_session: AsyncSession):
                 telegram_payment_charge_id=charge_id
             )
             await message.answer(
-                f"✅ Successfully refunded payment <code>{charge_id}</code> to user <code>{user_id}</code> (directly, bypassed DB)",
+                f"✅ Successfully refunded payment <code>{escape(charge_id)}</code> to user <code>{user_id}</code> (directly, bypassed DB)",
                 parse_mode=ParseMode.HTML
             )
         except Exception as e:
             logger.error(f"Direct refund failed: {e}")
-            await message.answer(f"❌ Refund failed: {e}")
+            await message.answer("❌ Refund failed. See server logs.")
         return
 
     if payment.status == "refunded":
@@ -147,7 +148,7 @@ async def refund_command(message: Message, bot: Bot, db_session: AsyncSession):
             await message.answer(f"✅ Refunded {payment.amount} {payment.currency} to user {payment.user_id}")
     except Exception as e:
         logger.error(f"Refund failed: {e}")
-        await message.answer(f"❌ Refund failed: {e}")
+        await message.answer("❌ Refund failed. See server logs.")
 
 
 @admin_router.message(Command("sync_donations"))
@@ -158,4 +159,4 @@ async def sync_donations_command(message: Message, db_session: AsyncSession):
         await msg.edit_text(f"✅ Historical donations synced successfully!\nUpdated <b>{synced_count}</b> users.", parse_mode=ParseMode.HTML)
     except Exception as e:
         logger.error(f"Sync donations failed: {e}")
-        await msg.edit_text(f"❌ Sync failed: {e}")
+        await msg.edit_text("❌ Sync failed. See server logs.")

@@ -13,6 +13,7 @@ from storage.db.repositories.premium import get_active_timed_sponsors
 from storage.cache.redis_client import cache_get
 from tasks import membership_check
 from tasks.membership_check import LAST_KEY as LAST_CHECK_KEY
+from .confirmation import create_confirmation, consume_confirmation
 from .shared import admin_router, show, statistic_kb
 
 logger = logging.getLogger("handlers.admin")
@@ -215,9 +216,29 @@ async def admin_panel_clean_stats(callback: CallbackQuery, state: FSMContext):
     await show(callback, text, kb)
     await callback.answer()
 
-@admin_router.callback_query(lambda c: c.data.startswith("clean_stats_"))
+@admin_router.callback_query(lambda c: c.data and c.data.startswith("clean_stats_"))
 async def admin_clean_stats_confirm(callback: CallbackQuery, state: FSMContext, db_session: AsyncSession):
-    days = int(callback.data.split("_")[-1])
+    raw = callback.data.removeprefix("clean_stats_")
+    if raw not in {"30", "60", "90"}:
+        await callback.answer("Invalid period.", show_alert=True)
+        return
+    token = await create_confirmation(state, f"clean_stats:{raw}")
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=f"Confirm {raw}+ days", callback_data=f"admin_stats_confirm:{raw}:{token}")],
+        [InlineKeyboardButton(text="Cancel", callback_data="admin_panel_back")],
+    ])
+    await show(callback, f"<b>Delete statistics older than {raw} days?</b>\nConfirmation expires in 10 minutes.", kb)
+    await callback.answer()
+
+
+@admin_router.callback_query(lambda c: c.data and c.data.startswith("admin_stats_confirm:"))
+async def confirm_clean_stats(callback: CallbackQuery, state: FSMContext, db_session: AsyncSession):
+    parts = callback.data.split(":")
+    if len(parts) != 3 or parts[1] not in {"30", "60", "90"} or not await consume_confirmation(state, f"clean_stats:{parts[1]}", parts[2]):
+        await callback.answer("Confirmation expired or invalid.", show_alert=True)
+        return
+    days = int(parts[1])
+    await callback.answer("Cleaning statistics…")
 
     from sqlalchemy import delete
     from storage.db.models import Statistics
@@ -231,6 +252,5 @@ async def admin_clean_stats_confirm(callback: CallbackQuery, state: FSMContext, 
     deleted = result.rowcount
 
     text = f"✅ Cleaned {deleted} records older than {days} days"
-
+    logger.info("Admin cleaned statistics: actor=%s days=%s rows=%s", callback.from_user.id, days, deleted)
     await show(callback, text, statistic_kb)
-    await callback.answer()

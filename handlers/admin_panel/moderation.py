@@ -12,6 +12,7 @@ from storage.db.repositories.saves import get_pending_public_save, moderate_publ
 from storage.db.repositories.settings import get_user_settings
 from storage.db.repositories.moderation import ban_user_from_public_saves, unban_user_from_public_saves, list_public_saves_banned_users
 from utils import escape_html
+from .confirmation import parse_positive_id, parse_action
 from .shared import admin_router, AdminStates, show
 
 logger = logging.getLogger("handlers.admin")
@@ -30,7 +31,7 @@ async def show_pending_save(message: types.Message, db_session: AsyncSession) ->
             InlineKeyboardButton(text="🚫 Заблокировать автора", callback_data=f"admin_save:ban_author:{save.id}"),
         ],
     ])
-    caption = f"<b>{escape_html(save.label)}</b>\n👤 Автор: <code>{save.user_id}</code>"
+    caption = f"<b>{escape_html(save.label or "Без названия")}</b>\n👤 Автор: <code>{save.user_id}</code>"
     send = {
         "photo": message.bot.send_photo,
         "video": message.bot.send_video,
@@ -45,7 +46,7 @@ async def moderate_saves(message: types.Message, db_session: AsyncSession) -> No
 
 @admin_router.callback_query(lambda c: c.data == "admin_saves_next")
 async def moderate_saves_from_panel(callback: CallbackQuery, db_session: AsyncSession) -> None:
-    if callback.message:
+    if isinstance(callback.message, types.Message):
         await show_pending_save(callback.message, db_session)
     await callback.answer()
 
@@ -55,11 +56,18 @@ async def moderate_save_callback(
     db_session: AsyncSession,
     _translator_hub: TranslatorHub,
 ) -> None:
-    _, action, raw_id = callback.data.split(":")
-    save_id = int(raw_id)
+    parsed = parse_action(callback.data, "admin_save", {"approve", "reject", "ban_author"})
+    if parsed is None:
+        await callback.answer("Invalid moderation action.", show_alert=True)
+        return
+    action, save_id = parsed
     save = await get_save_by_id(db_session, save_id)
     if not save:
         await callback.answer("Сохранёнка не найдена", show_alert=True)
+        return
+
+    if not save.is_public or save.is_approved:
+        await callback.answer("This submission has already been moderated.", show_alert=True)
         return
 
     owner_id = save.user_id
@@ -83,7 +91,7 @@ async def moderate_save_callback(
             except Exception as e:
                 logger.warning(f"Could not notify user {owner_id} about public saves ban: {e}")
 
-        if callback.message:
+        if isinstance(callback.message, types.Message):
             await callback.message.edit_reply_markup(reply_markup=None)
             await show_pending_save(callback.message, db_session)
         await callback.answer(f"🚫 Автор {owner_id} заблокирован от предложки", show_alert=True)
@@ -113,7 +121,7 @@ async def moderate_save_callback(
         except Exception as e:
             logger.error(f"Unexpected error notifying user {owner_id} about moderation: {e}", exc_info=True)
 
-    if callback.message:
+    if isinstance(callback.message, types.Message):
         await callback.message.edit_reply_markup(reply_markup=None)
         await show_pending_save(callback.message, db_session)
     await callback.answer("Опубликовано" if moderated and is_approve else "Оставлено личным")
@@ -159,10 +167,10 @@ async def handle_saves_ban_callback(callback: CallbackQuery, state: FSMContext):
 @admin_router.message(AdminStates.waiting_for_user_id_saves_ban)
 async def process_saves_ban(message: types.Message, state: FSMContext, db_session: AsyncSession):
     raw = (message.text or "").strip()
-    if not raw.isdigit():
+    user_id = parse_positive_id(raw)
+    if user_id is None:
         await message.answer("❌ ID должен содержать только цифры. Попробуйте ещё раз:")
         return
-    user_id = int(raw)
     await ban_user_from_public_saves(db_session, user_id)
     await state.clear()
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -180,10 +188,10 @@ async def handle_saves_unban_callback(callback: CallbackQuery, state: FSMContext
 @admin_router.message(AdminStates.waiting_for_user_id_saves_unban)
 async def process_saves_unban(message: types.Message, state: FSMContext, db_session: AsyncSession):
     raw = (message.text or "").strip()
-    if not raw.isdigit():
+    user_id = parse_positive_id(raw)
+    if user_id is None:
         await message.answer("❌ ID должен содержать только цифры. Попробуйте ещё раз:")
         return
-    user_id = int(raw)
     await unban_user_from_public_saves(db_session, user_id)
     await state.clear()
     kb = InlineKeyboardMarkup(inline_keyboard=[

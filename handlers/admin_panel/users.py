@@ -1,4 +1,6 @@
 """Administrative users handlers."""
+import logging
+
 from aiogram import types
 from aiogram.enums import ParseMode
 from aiogram.fsm.context import FSMContext
@@ -9,7 +11,11 @@ from storage.db.repositories.premium import toggle_lifetime_premium, grant_spons
 from storage.db.repositories.users import get_user
 from storage.db.repositories.saves import get_user_saves_count
 from storage.db.repositories.moderation import is_user_public_saves_banned, ban_user, unban_user, ban_user_from_public_saves, unban_user_from_public_saves
+from .confirmation import parse_positive_id, parse_action
 from .shared import admin_router, AdminStates, notify_premium_granted, show
+
+logger = logging.getLogger("handlers.admin")
+
 
 async def render_user_card(db_session: AsyncSession, user_id: int) -> tuple[str, InlineKeyboardMarkup]:
     user = await get_user(db_session, user_id)
@@ -60,21 +66,32 @@ async def handle_user_info_callback(callback: CallbackQuery, state: FSMContext):
 @admin_router.message(AdminStates.waiting_for_user_id_info)
 async def process_user_info(message: types.Message, state: FSMContext, db_session: AsyncSession):
     raw = (message.text or "").strip()
-    if not raw.isdigit():
+    user_id = parse_positive_id(raw)
+    if user_id is None:
         await message.answer("❌ Invalid user ID. Please send only numbers.")
         return
     await state.clear()
-    text, kb = await render_user_card(db_session, int(raw))
+    text, kb = await render_user_card(db_session, user_id)
     await message.answer(text, parse_mode=ParseMode.HTML, reply_markup=kb)
 
 @admin_router.callback_query(lambda c: c.data and c.data.startswith("admin_user:"))
 async def user_card_action(callback: CallbackQuery, db_session: AsyncSession, i18n: TranslatorRunner):
-    _, action, raw_id = callback.data.split(":")
-    user_id = int(raw_id)
+    parsed = parse_action(callback.data, "admin_user", {"grant30", "lifetime", "ban", "saves_ban", "refresh"})
+    if parsed is None:
+        await callback.answer("Invalid action.", show_alert=True)
+        return
+    action, user_id = parsed
+    if action == "ban" and user_id == callback.from_user.id:
+        await callback.answer("You cannot ban your own administrator account.", show_alert=True)
+        return
+    if not await get_user(db_session, user_id):
+        await callback.answer("User no longer exists.", show_alert=True)
+        return
     toast = None
 
     if action == "grant30":
         await grant_sponsorship(session=db_session, user_id=user_id, days=30)
+        await db_session.commit()
         await notify_premium_granted(callback.bot, user_id, i18n)
         toast = "+30 days granted"
     elif action == "lifetime":
@@ -98,6 +115,8 @@ async def user_card_action(callback: CallbackQuery, db_session: AsyncSession, i1
             await ban_user_from_public_saves(db_session, user_id)
             toast = "Saves banned"
 
+    if action != "refresh":
+        logger.info("Admin user action: actor=%s action=%s target=%s", callback.from_user.id, action, user_id)
     # Commit before re-reading so the card (and the user cache) shows the new state
     await db_session.commit()
     text, kb = await render_user_card(db_session, user_id)

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from storage.db.repositories.premium import toggle_lifetime_premium, grant_sponsorship
 from storage.db.premium_compensation import count_recipients, grant_compensation, notification_text, recent_campaigns
 from utils import escape_html
+from .confirmation import parse_positive_id
 from .shared import admin_router, AdminStates, notify_premium_granted, show
 
 logger = logging.getLogger("handlers.admin")
@@ -69,13 +70,15 @@ async def process_user_id(message: types.Message, state: FSMContext, db_session:
         return
     user_id_text = message_text.strip()
 
-    if not user_id_text.isdigit():
+    user_id = parse_positive_id(user_id_text)
+    if user_id is None:
         await message.answer("❌ Invalid user ID. Please send only numbers.")
         return
 
-    user_id = int(user_id_text)
 
+    await state.clear()
     premium_status = await toggle_lifetime_premium(session=db_session, user_id=user_id)
+    await db_session.commit()
 
     await message.answer(
         (
@@ -104,12 +107,13 @@ async def process_grant_month_premium(message: types.Message, state: FSMContext,
         return
     user_id_text = message_text.strip()
 
-    if not user_id_text.isdigit():
+    user_id = parse_positive_id(user_id_text)
+    if user_id is None:
         await message.answer("❌ Invalid user ID. Please send only numbers.")
         return
 
-    user_id = int(user_id_text)
 
+    await state.clear()
     await grant_sponsorship(session=db_session, user_id=user_id, days=30)
     await db_session.commit()
 
