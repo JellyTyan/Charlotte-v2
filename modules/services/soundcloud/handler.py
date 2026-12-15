@@ -1,5 +1,4 @@
 import logging
-from pathlib import Path
 
 import httpx
 from aiogram import F, Router
@@ -9,33 +8,21 @@ from aiogram.utils.chat_action import ChatActionSender
 from fluentogram import TranslatorRunner
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.config import Config, settings
+from core.config import Config
 from models.errors import BotError, ErrorCode
-from models.media import MediaContent, MediaType
 from models.service_list import Services
-from senders.media_sender import MediaSender
-from storage.db.crud import get_chat_settings, get_user_settings, get_media_cache
+from storage.db.repositories.settings import get_chat_settings, get_user_settings
 from tasks.task_manager import task_manager
 from utils import handle_lossless_response, extract_url
 from utils.statistics_helper import log_download_event
+from modules.services._music_tracks import (
+    cache_check as cache_check,
+    fetch_core_download as _fetch_core_download,
+    process_music_track,
+)
 
 soundcloud_router = Router(name="soundcloud")
 logger = logging.getLogger(__name__)
-
-async def cache_check(session: AsyncSession, cache_key: str) -> MediaContent | None:
-    cached = await get_media_cache(session, cache_key)
-    if cached:
-        return MediaContent(
-            type=MediaType.AUDIO,
-            telegram_file_id=cached.telegram_file_id,
-            telegram_document_file_id=cached.telegram_document_file_id,
-            cover_file_id=cached.data.cover,
-            full_cover_file_id=cached.data.full_cover,
-            title=cached.data.title,
-            performer=cached.data.author,
-            duration=cached.data.duration
-        )
-    return None
 
 SOUNDCLOUD_REGEX = r"https?:\/\/(?:on\.soundcloud\.com\/[a-zA-Z0-9]+|soundcloud\.app\.goo\.gl\/[a-zA-Z0-9]+|(?:m\.|www\.)?soundcloud\.com\/[^\/\s]+\/(?:sets\/[^\/\s]+|[^\/\?\s]+))(?:\?\S+)?"
 
@@ -43,10 +30,7 @@ SOUNDCLOUD_REGEX = r"https?:\/\/(?:on\.soundcloud\.com\/[a-zA-Z0-9]+|soundcloud\
 async def fetch_core_download(
     http_client: httpx.AsyncClient, payload: dict, url: str
 ) -> dict:
-    res = await http_client.post(
-        "http://lossless-core:7856/download", json=payload, timeout=600
-    )
-    return handle_lossless_response(res, url, Services.SOUNDCLOUD)
+    return await _fetch_core_download(http_client, payload, url, Services.SOUNDCLOUD)
 
 
 async def process_track(
@@ -57,59 +41,11 @@ async def process_track(
     original_url: str,
     user_id: int,
 ):
-    isrc = track_meta["isrc"]
-    cache_key = f"{isrc}:default"
-    send_manager = MediaSender()
-
-    cached = await cache_check(db_session, cache_key)
-    if cached:
-        logger.info(f"Serving cached quality for {isrc}")
-        await send_manager.send(
-            message,
-            content=[cached],
-            skip_reaction=True,
-            service="soundcloud",
-            db_session=db_session,
-        )
-        return True
-
-    payload = {
-        "isrc": isrc,
-        "search_query": f"{track_meta['artist']} - {track_meta['title']}",
-        "lossless": False,
-        "user_id": user_id,
-        "url": original_url,
-    }
-    async with ChatActionSender.record_voice(bot=message.bot, chat_id=message.chat.id):
-        await db_session.commit()  # Release the DB connection before core I/O.
-        track_data = await task_manager.run_media_download(
-            user_id=user_id,
-            url=original_url,
-            service=Services.SOUNDCLOUD,
-            payload=payload,
-            http_client=http_client,
-            base_url=settings.LOSSLESS_CORE_URL,
-        )
-
-    media_content = MediaContent(
-        type=MediaType.AUDIO,
-        path=Path(track_data["audio_path"]),
-        duration=int(track_meta["duration"]),
-        title=track_meta["title"],
-        performer=track_meta["artist"],
-        cover=track_data["small_cover_path"],
-        full_cover=track_data["large_cover_path"],
+    return await process_music_track(
+        track_meta, message, db_session, http_client, original_url, user_id,
+        service=Services.SOUNDCLOUD, logger=logger, action_sender=ChatActionSender,
+        commit_before_download=False,
     )
-
-    await send_manager.send(
-        message,
-        content=[media_content],
-        skip_reaction=True,
-        service="soundcloud",
-        cache_key=cache_key,
-        db_session=db_session,
-    )
-    return True
 
 
 @soundcloud_router.message(F.text.regexp(SOUNDCLOUD_REGEX))

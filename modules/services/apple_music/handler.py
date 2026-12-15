@@ -1,6 +1,5 @@
 import re
 import logging
-from pathlib import Path
 
 import httpx
 from aiogram import F, Router
@@ -10,33 +9,21 @@ from aiogram.utils.chat_action import ChatActionSender
 from fluentogram import TranslatorRunner
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.config import Config, settings
+from core.config import Config
 from models.errors import BotError, ErrorCode
-from models.media import MediaContent, MediaType
 from models.service_list import Services
-from senders.media_sender import MediaSender
-from storage.db.crud import get_chat_settings, get_user_settings, get_media_cache
+from storage.db.repositories.settings import get_chat_settings, get_user_settings
 from tasks.task_manager import DownloadQueueFull, task_manager
 from utils import handle_lossless_response, extract_url
 from utils.statistics_helper import log_download_event
+from modules.services._music_tracks import (
+    cache_check as cache_check,
+    fetch_core_download as _fetch_core_download,
+    process_music_track,
+)
 
 apple_router = Router(name="applemusic")
 logger = logging.getLogger(__name__)
-
-async def cache_check(session: AsyncSession, cache_key: str) -> MediaContent | None:
-    cached = await get_media_cache(session, cache_key)
-    if cached:
-        return MediaContent(
-            type=MediaType.AUDIO,
-            telegram_file_id=cached.telegram_file_id,
-            telegram_document_file_id=cached.telegram_document_file_id,
-            cover_file_id=cached.data.cover,
-            full_cover_file_id=cached.data.full_cover,
-            title=cached.data.title,
-            performer=cached.data.author,
-            duration=cached.data.duration
-        )
-    return None
 
 APPLE_REGEX = r"https?:\/\/music\.apple\.com\/(?:[a-z]{2}\/)?(?:album|playlist|song)\/\S+"
 
@@ -44,10 +31,7 @@ APPLE_REGEX = r"https?:\/\/music\.apple\.com\/(?:[a-z]{2}\/)?(?:album|playlist|s
 async def fetch_core_download(
     http_client: httpx.AsyncClient, payload: dict, url: str
 ) -> dict:
-    res = await http_client.post(
-        "http://lossless-core:7856/download", json=payload, timeout=600
-    )
-    return handle_lossless_response(res, url, Services.APPLE_MUSIC)
+    return await _fetch_core_download(http_client, payload, url, Services.APPLE_MUSIC)
 
 
 async def process_track(
@@ -59,100 +43,11 @@ async def process_track(
     original_url: str,
     user_id: int,
 ):
-    isrc = track_meta["isrc"]
-    cache_key_lossless = f"{isrc}:lossless"
-    cache_key_default = f"{isrc}:default"
-    send_manager = MediaSender()
-
-    target_cache_key = cache_key_lossless if lossless_mode else cache_key_default
-    cached = await cache_check(db_session, target_cache_key)
-
-    if cached:
-        logger.info(f"Serving cached quality for {isrc}")
-        await send_manager.send(
-            message,
-            content=[cached],
-            skip_reaction=True,
-            service="applemusic",
-            db_session=db_session,
-        )
-        return True
-
-    await db_session.commit()
-
-    track_data = None
-    current_lossless = lossless_mode
-    search_query = f"{track_meta['artist']} - {track_meta['title']}"
-
-    if current_lossless:
-        try:
-            payload = {"isrc": isrc, "search_query": search_query, "lossless": True, "user_id": user_id, "url": original_url}
-            async with ChatActionSender.record_voice(bot=message.bot, chat_id=message.chat.id):
-                await db_session.commit()  # Release the DB connection before core I/O.
-                track_data = await task_manager.run_media_download(
-                    user_id=user_id,
-                    url=original_url,
-                    service=Services.APPLE_MUSIC,
-                    payload=payload,
-                    http_client=http_client,
-                    base_url=settings.LOSSLESS_CORE_URL,
-                )
-        except BotError as e:
-            if e.code == ErrorCode.DOWNLOAD_CANCELLED or isinstance(e, DownloadQueueFull):
-                raise e
-            logger.info(
-                f"Lossless unavailable for {isrc}, falling back to standard quality"
-            )
-            current_lossless = False
-
-    if not current_lossless:
-        cached_default = await cache_check(db_session, cache_key_default)
-        if cached_default:
-            await send_manager.send(
-                message,
-                content=[cached_default],
-                skip_reaction=True,
-                service="applemusic",
-                db_session=db_session,
-            )
-            return True
-
-        payload = {"isrc": isrc, "search_query": search_query, "lossless": False, "user_id": user_id, "url": original_url}
-        async with ChatActionSender.record_voice(bot=message.bot, chat_id=message.chat.id):
-            await db_session.commit()  # Release the DB connection before core I/O.
-            track_data = await task_manager.run_media_download(
-                user_id=user_id,
-                url=original_url,
-                service=Services.APPLE_MUSIC,
-                payload=payload,
-                http_client=http_client,
-                base_url=settings.LOSSLESS_CORE_URL,
-            )
-
-    media_content = MediaContent(
-        type=MediaType.AUDIO,
-        path=Path(track_data["audio_path"]),
-        duration=int(track_meta["duration"]),
-        title=track_meta["title"],
-        performer=track_meta["artist"],
-        cover=track_data["small_cover_path"],
-        full_cover=track_data["large_cover_path"],
+    return await process_music_track(
+        track_meta, message, db_session, http_client, original_url, user_id,
+        service=Services.APPLE_MUSIC, logger=logger, action_sender=ChatActionSender,
+        lossless_mode=lossless_mode,
     )
-
-    download_type = track_data.get("download_type", "standard")
-    final_cache_key = (
-        cache_key_lossless if download_type == "lossless" else cache_key_default
-    )
-
-    await send_manager.send(
-        message,
-        content=[media_content],
-        skip_reaction=True,
-        service="applemusic",
-        cache_key=final_cache_key,
-        db_session=db_session,
-    )
-    return True
 
 
 @apple_router.message(F.text.regexp(APPLE_REGEX))
