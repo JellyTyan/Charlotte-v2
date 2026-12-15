@@ -32,8 +32,11 @@ router uses the same middleware. No schema, environment or dependency changes.
 - Log delivery targets the administrator's private chat, retains the panel,
   and handles a missing log file. User-provided supporter names are HTML-escaped.
 - News drafts accept plain text only (max 3500 UTF-16 units); preview and
-  delivery disable parse mode. A confirmation or cancel button belongs to one
-  draft and expires after 10 minutes. Old broadcast callbacks are rejected.
+  delivery disable parse mode. A send confirmation belongs to one draft and
+  expires after 10 minutes. Old send callbacks are rejected. Cancellation can
+  close an expired or stale preview, but only the matching draft is cleared.
+  An empty audience leaves the draft and its original expiry intact, allowing
+  a different audience to be selected or the preview to be cancelled.
   Recipients are deduplicated and exclude the sender. One broadcast per bot
   process can run at a time; FloodWait retries are bounded at three retries
   after the first attempt. Membership checks also use tracked background tasks.

@@ -80,10 +80,12 @@ async def process_spam_news_to_chats(callback: CallbackQuery, state: FSMContext,
     sender_id = callback.from_user.id
     user_ids = [uid for uid in dict.fromkeys(user_ids) if uid != sender_id]
     await db_session.commit()
-    await state.clear()
     if not user_ids:
-        await callback.answer("No eligible recipients.", show_alert=True)
+        # An empty audience is not a send: keep the draft and its original TTL.
+        audience = "subscribers" if parts[1] == "sub" else "recipients"
+        await callback.answer(f"No eligible {audience}. Draft kept; choose another audience or cancel.")
         return
+    await state.clear()
     if background.start("broadcast", lambda: _run_broadcast(callback.bot, sender_id, user_ids, message_text)):
         logger.info("Admin broadcast started: actor=%s audience=%s recipients=%s", sender_id, parts[1], len(user_ids))
         await callback.answer(f"Broadcast started: {len(user_ids)} recipients")
@@ -168,10 +170,18 @@ async def send_message_safe(bot: Bot, user_id: int, text: str) -> bool:
 @admin_router.callback_query(lambda c: c.data and (c.data.startswith("news_cancel:") or c.data == "news_spam_decline"))
 async def decline_spam_news(callback: CallbackQuery, state: FSMContext) -> None:
     token = callback.data.removeprefix("news_cancel:")
-    if not callback.data.startswith("news_cancel:") or await _draft(state, token) is None:
-        await callback.answer("Confirmation expired or already used.", show_alert=True)
+    data = await state.get_data()
+    # Expiry prevents sending, not closing the preview. Only the matching
+    # draft may be cleared; an old cancel button must not discard a new one.
+    if (callback.data.startswith("news_cancel:")
+            and await state.get_state() == NewsSpamGroup.accept_news_spam.state
+            and data.get("news_token") == token):
+        await state.clear()
+        await callback.answer("Cancelled")
+        await show(callback, "Broadcast cancelled.",
+                   InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Back", callback_data="admin_panel_back")]]))
         return
-    await state.clear()
-    await callback.answer("Cancelled")
-    await show(callback, "Broadcast cancelled.",
-               InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Back", callback_data="admin_panel_back")]]))
+    # A legacy, replaced or already consumed preview can still be closed.
+    # Do not offer the global Back action here: it would clear a newer draft.
+    await callback.answer("Preview closed")
+    await show(callback, "Broadcast preview closed.")

@@ -282,6 +282,86 @@ class BroadcastTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(state.data)
             self.assertTrue(background.is_running("broadcast"))
 
+    async def test_empty_subscribers_keeps_preview_and_allows_cancel(self):
+        state, db = FSM(), AsyncMock()
+        await broadcast.proccess_spam_news(Message(text="news"), state)
+        original = dict(state.data)
+        token = original["news_token"]
+        # The administrator is not an eligible recipient, even if subscribed.
+        with patch.object(broadcast, "get_news_subscribers_ids", AsyncMock(return_value=[42, 42])), \
+                patch.object(broadcast, "_run_broadcast", AsyncMock()) as run:
+            cb = CallbackQuery(f"news_send:sub:{token}")
+            await broadcast.process_spam_news_to_chats(cb, state, db)
+            self.assertEqual(state.data, original)
+            self.assertEqual(await state.get_state(), news.accept_news_spam.state)
+            self.assertIn("No eligible subscribers", cb.answer.await_args.args[0])
+            run.assert_not_awaited()
+            self.assertFalse(background.is_running("broadcast"))
+        with patch.object(broadcast, "show", AsyncMock()) as render:
+            cancel = CallbackQuery(f"news_cancel:{token}")
+            await broadcast.decline_spam_news(cancel, state)
+            self.assertFalse(state.data)
+            self.assertIsNone(await state.get_state())
+            self.assertEqual(render.await_args.args[1], "Broadcast cancelled.")
+
+    async def test_empty_subscribers_allows_explicit_all_send(self):
+        state, db = FSM(), AsyncMock()
+        await broadcast.proccess_spam_news(Message(text="news"), state)
+        token = state.data["news_token"]
+        with patch.object(broadcast, "get_news_subscribers_ids", AsyncMock(return_value=[])), \
+                patch.object(broadcast, "get_list_user_ids", AsyncMock(return_value=[7])), \
+                patch.object(broadcast, "get_all_chat_ids", AsyncMock(return_value=[])), \
+                patch.object(broadcast, "_run_broadcast", AsyncMock()) as run:
+            await broadcast.process_spam_news_to_chats(CallbackQuery(f"news_send:sub:{token}"), state, db)
+            run.assert_not_called()
+            cb = CallbackQuery(f"news_send:all:{token}")
+            await broadcast.process_spam_news_to_chats(cb, state, db)
+            await asyncio.sleep(0)
+            run.assert_awaited_once_with(cb.bot, 42, [7], "news")
+            self.assertFalse(state.data)
+
+    async def test_expired_preview_cannot_send_but_can_cancel(self):
+        state, db = FSM(), AsyncMock()
+        await broadcast.proccess_spam_news(Message(text="expired"), state)
+        token = state.data["news_token"]
+        state.data["news_expires"] = time.time() - 1
+        with patch.object(broadcast, "get_news_subscribers_ids", AsyncMock()) as recipients, \
+                patch.object(broadcast, "show", AsyncMock()) as render:
+            await broadcast.process_spam_news_to_chats(CallbackQuery(f"news_send:sub:{token}"), state, db)
+            recipients.assert_not_awaited()
+            await broadcast.decline_spam_news(CallbackQuery(f"news_cancel:{token}"), state)
+            self.assertFalse(state.data)
+            self.assertIsNone(await state.get_state())
+            self.assertEqual(render.await_args.args[1], "Broadcast cancelled.")
+
+    async def test_old_cancel_closes_preview_without_clearing_new_draft(self):
+        state = FSM()
+        await broadcast.proccess_spam_news(Message(text="old"), state)
+        old_token = state.data["news_token"]
+        await broadcast.proccess_spam_news(Message(text="new"), state)
+        original = dict(state.data)
+        with patch.object(broadcast, "show", AsyncMock()) as render:
+            for data in (f"news_cancel:{old_token}", "news_spam_decline"):
+                cb = CallbackQuery(data)
+                await broadcast.decline_spam_news(cb, state)
+                self.assertEqual(state.data, original)
+                self.assertEqual(await state.get_state(), news.accept_news_spam.state)
+                render.assert_awaited_with(cb, "Broadcast preview closed.")
+
+    async def test_consumed_preview_can_close_without_stopping_broadcast(self):
+        state = FSM()
+        started = asyncio.Event()
+        async def worker():
+            started.set()
+            await asyncio.Event().wait()
+        self.assertTrue(background.start("broadcast", worker))
+        await started.wait()
+        with patch.object(broadcast, "show", AsyncMock()) as render:
+            cb = CallbackQuery("news_cancel:consumed")
+            await broadcast.decline_spam_news(cb, state)
+            render.assert_awaited_once_with(cb, "Broadcast preview closed.")
+            self.assertTrue(background.is_running("broadcast"))
+
     async def test_retry_bounded_and_plain_text(self):
         bot = NS(send_message=AsyncMock(side_effect=RetryAfter()))
         self.assertFalse(await broadcast.send_message_safe(bot, 7, "<literal>"))
