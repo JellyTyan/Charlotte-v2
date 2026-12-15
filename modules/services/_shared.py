@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.errors import BotError, ErrorCode
 from models.media import MediaContent, MediaType
 from models.service_list import Services
-from storage.db.crud import get_media_cache
+from storage.db.repositories.media import get_media_cache
 from utils import build_caption, escape_html
 
 
