@@ -90,7 +90,6 @@ async def process_user_id(message: types.Message, state: FSMContext, db_session:
     if premium_status:
         await notify_premium_granted(message.bot, user_id, i18n)
 
-    await state.clear()
 
 @admin_router.callback_query(lambda c: c.data == "admin_panel_grant_month_premium")
 async def handle_grant_month_premium_callback(callback: CallbackQuery, state: FSMContext):
@@ -126,7 +125,6 @@ async def process_grant_month_premium(message: types.Message, state: FSMContext,
 
     await notify_premium_granted(message.bot, user_id, i18n)
 
-    await state.clear()
 
 _COMPENSATION_AUDIENCES = {
     "active": "Active in the last 30 calendar days",

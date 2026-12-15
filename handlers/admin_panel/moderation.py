@@ -57,7 +57,7 @@ async def moderate_save_callback(
     _translator_hub: TranslatorHub,
 ) -> None:
     parsed = parse_action(callback.data, "admin_save", {"approve", "reject", "ban_author"})
-    if parsed is None:
+    if parsed is None or parsed[1] > 2**31 - 1:
         await callback.answer("Invalid moderation action.", show_alert=True)
         return
     action, save_id = parsed
@@ -75,8 +75,13 @@ async def moderate_save_callback(
 
     # Действие: заблокировать автора от предложки мемов
     if action == "ban_author":
+        moderated = await moderate_public_save(db_session, save_id, approve=False, commit=False)
+        if moderated is None:
+            await callback.answer("This submission has already been moderated or withdrawn.", show_alert=True)
+            return
+        # The ban helper commits both changes together.
         await ban_user_from_public_saves(db_session, owner_id)
-        await moderate_public_save(db_session, save_id, approve=False)
+        logger.info("Admin moderation: actor=%s action=%s save=%s owner=%s", callback.from_user.id, action, save_id, owner_id)
 
         if callback.bot and owner_id:
             try:
@@ -100,7 +105,11 @@ async def moderate_save_callback(
     is_approve = action == "approve"
     moderated = await moderate_public_save(db_session, save_id, approve=is_approve)
 
-    if moderated and callback.bot and owner_id:
+    if moderated is None:
+        await callback.answer("This submission has already been moderated or withdrawn.", show_alert=True)
+        return
+    logger.info("Admin moderation: actor=%s action=%s save=%s owner=%s", callback.from_user.id, action, save_id, owner_id)
+    if callback.bot and owner_id:
         try:
             settings = await get_user_settings(db_session, owner_id)
             lang = settings.profile.language if (settings and settings.profile) else "ru"

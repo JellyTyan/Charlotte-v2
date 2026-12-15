@@ -27,6 +27,7 @@ class AdminStates(StatesGroup):
     waiting_for_user_id_info = State()
     waiting_for_compensation_note = State()
     waiting_for_compensation_confirm = State()
+    waiting_for_action_confirm = State()
 
 statistic_kb = InlineKeyboardMarkup(inline_keyboard=[
         [

@@ -98,7 +98,9 @@ async def user_card_action(callback: CallbackQuery, state: FSMContext, db_sessio
         [InlineKeyboardButton(text="Confirm", callback_data=f"au:{action}:{user_id}:{token}")],
         [InlineKeyboardButton(text="Cancel", callback_data=f"admin_user:refresh:{user_id}")],
     ])
-    await show(callback, f"<b>Confirm {action}</b> for user <code>{user_id}</code>.\nExpires in 10 minutes.", kb)
+    label = {"grant30": "grant 30 days of Premium", "lifetime": "toggle lifetime Premium",
+             "ban": "toggle global ban", "saves_ban": "toggle public saves ban"}[action]
+    await show(callback, f"<b>Confirm: {label}</b> for user <code>{user_id}</code>.\nExpires in 10 minutes.", kb)
     await callback.answer()
 
 
@@ -129,6 +131,7 @@ async def confirm_user_action(callback: CallbackQuery, state: FSMContext, db_ses
         toast = "+30 days granted"
     elif action == "lifetime":
         status = await toggle_lifetime_premium(session=db_session, user_id=user_id)
+        await db_session.commit()
         if status:
             await notify_premium_granted(callback.bot, user_id, i18n)
         toast = f"Lifetime: {status}"
@@ -148,9 +151,8 @@ async def confirm_user_action(callback: CallbackQuery, state: FSMContext, db_ses
             await ban_user_from_public_saves(db_session, user_id)
             toast = "Saves banned"
 
-    if action != "refresh":
-        logger.info("Admin user action: actor=%s action=%s target=%s", callback.from_user.id, action, user_id)
-    # Commit before re-reading so the card (and the user cache) shows the new state
+    # Commit before re-reading and recording success.
     await db_session.commit()
+    logger.info("Admin user action: actor=%s action=%s target=%s", callback.from_user.id, action, user_id)
     text, kb = await render_user_card(db_session, user_id)
     await show(callback, f"<b>{toast}</b>\n\n" + text, kb)

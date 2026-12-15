@@ -3,6 +3,7 @@ import secrets
 import time
 
 TTL = 600
+CONFIRM_STATE = "AdminStates:waiting_for_action_confirm"
 
 
 def parse_positive_id(raw: str) -> int | None:
@@ -24,10 +25,13 @@ async def create_confirmation(state, action: str) -> str:
     token = secrets.token_hex(12)
     await state.clear()
     await state.update_data(admin_confirmation={"action": action, "token": token, "expires": time.time() + TTL})
+    await state.set_state(CONFIRM_STATE)
     return token
 
 
 async def consume_confirmation(state, action: str, token: str) -> bool:
+    if await state.get_state() != CONFIRM_STATE:
+        return False
     draft = (await state.get_data()).get("admin_confirmation")
     if not isinstance(draft, dict) or draft.get("action") != action or draft.get("token") != token:
         return False

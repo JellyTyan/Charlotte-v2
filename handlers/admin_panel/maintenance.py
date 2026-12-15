@@ -1,9 +1,9 @@
 """Administrative maintenance handlers."""
 import logging
+from pathlib import Path
 from aiogram import types
 from aiogram.fsm.context import FSMContext
-from aiogram.types import InaccessibleMessage, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery, FSInputFile
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery, FSInputFile
 from sqlalchemy.ext.asyncio import AsyncSession
 from storage.db.repositories.settings import get_global_settings, toggle_global_blocked_service
 from storage.db.repositories.media import clear_all_media_cache, delete_media_cache
@@ -15,19 +15,15 @@ logger = logging.getLogger("handlers.admin")
 
 @admin_router.callback_query(lambda c: c.data == "admin_panel_get_logs")
 async def admin_panel_get_logs(callback: CallbackQuery, state: FSMContext):
-    await callback.answer()
-    message = callback.message
-    if message is None:
+    path = Path("logs/charlotte.log")
+    if not path.is_file():
+        await callback.answer("Log file is not available.", show_alert=True)
         return
-    if not isinstance(message, InaccessibleMessage):
-        try:
-            await message.delete()
-        except TelegramBadRequest:
-            pass
+    await callback.answer("Sending log file…")
     await callback.bot.send_document(
         chat_id=callback.from_user.id,
-        document=FSInputFile("logs/charlotte.log"),
-        caption="Here's your logs"
+        document=FSInputFile(path),
+        caption="Here's your logs",
     )
 
 @admin_router.callback_query(lambda c: c.data == "admin_panel_bot_settings")

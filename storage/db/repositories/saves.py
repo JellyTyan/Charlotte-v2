@@ -256,13 +256,15 @@ async def get_pending_public_save(session: AsyncSession) -> UserSaves | None:
     return (await session.execute(stmt)).scalar_one_or_none()
 
 
-async def moderate_public_save(session: AsyncSession, save_id: int, approve: bool) -> UserSaves | None:
-    save = await get_save_by_id(session, save_id)
-    if not save or not save.is_public or save.is_approved:
-        return None
-    if approve:
-        save.is_approved = True
-    else:
-        save.is_public = False
-    await session.commit()
+async def moderate_public_save(session: AsyncSession, save_id: int, approve: bool, *, commit: bool = True) -> UserSaves | None:
+    # Compare and update in one statement: a withdrawn/approved submission
+    # must not be changed by an outdated administrative callback.
+    values = {"is_approved": True} if approve else {"is_public": False}
+    stmt = (update(UserSaves)
+            .where(UserSaves.id == save_id, UserSaves.is_public.is_(True), UserSaves.is_approved.is_(False))
+            .values(**values).returning(UserSaves))
+    result = await session.execute(stmt)
+    save = result.scalar_one_or_none()
+    if commit:
+        await session.commit()
     return save
