@@ -5,6 +5,8 @@ from typing import Any
 
 import httpx
 
+from core.config import settings
+
 from models.errors import BotError, ErrorCode
 from models.media import MediaContent, MediaType
 from models.service_list import Services
@@ -22,7 +24,7 @@ def handle_youtube_api_errors(res: httpx.Response, url: str):
     try:
         data = res.json()
         if isinstance(data, dict):
-            err_msg = data.get("message", "")
+            err_msg = str(data.get("message") or "")
     except Exception:
         err_msg = res.text or ""
 
@@ -37,6 +39,18 @@ def handle_youtube_api_errors(res: httpx.Response, url: str):
             message=f"Region blocked: {err_msg}",
             is_logged=False,
             critical=False
+        )
+
+    if res.status_code == 429:
+        raise BotError(
+            code=ErrorCode.RATE_LIMITED, url=url, service=Services.YOUTUBE,
+            message=f"Rate limited: {err_msg}", is_logged=True, critical=False,
+        )
+
+    if res.status_code == 503 and "service auth expired" in err_msg_lower:
+        raise BotError(
+            code=ErrorCode.AUTH_EXPIRED, url=url, service=Services.YOUTUBE,
+            message=err_msg, is_logged=True, critical=True,
         )
 
     if res.status_code == 401:
@@ -87,7 +101,7 @@ async def get_youtube_metadata(http_client: httpx.AsyncClient, url: str) -> dict
     payload = {"url": url}
     try:
         res = await http_client.post(
-            "http://media-core:9546/youtube/metadata",
+            f"{settings.MEDIA_CORE_URL.rstrip('/')}/youtube/metadata",
             json=payload,
             timeout=90.0
         )
@@ -104,15 +118,19 @@ async def get_youtube_metadata(http_client: httpx.AsyncClient, url: str) -> dict
 
     handle_youtube_api_errors(res, url)
 
-    res_json = res.json()
-    if res_json.get("status") != "success" or "data" not in res_json:
+    try:
+        res_json = res.json()
+    except ValueError:
+        res_json = None
+    if (not isinstance(res_json, dict) or res_json.get("status") != "success"
+            or not isinstance(res_json.get("data"), dict)):
         raise BotError(
-            code=ErrorCode.NOT_FOUND,
+            code=ErrorCode.INTERNAL_ERROR,
             url=url,
             service=Services.YOUTUBE,
-            message=f"Invalid metadata response: {res.text}",
+            message="Invalid metadata response from Media-Core",
             is_logged=True,
-            critical=False
+            critical=True
         )
 
     return res_json["data"]

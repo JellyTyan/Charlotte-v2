@@ -15,7 +15,7 @@ from models.service_list import Services
 from utils.progress import StatusMessage
 
 from .core_contracts import EnqueueResponse, ResolveResponse, TaskResponse
-from .core_results import handle_task_result
+from .core_results import handle_task_result, has_result_data
 from .download_cancellation import check_cancelled
 
 # Preserve the existing production logger category.
@@ -90,10 +90,18 @@ async def wait_for_media_task(
         # 1. Try reading result from Redis (checks both DB 1 and DB 0)
         for c in clients_to_use:
             try:
-                raw_res = await c.get(f"{result_prefix}{task_id}")
+                # A dead Redis connection must not block HTTP fallback indefinitely.
+                async with asyncio.timeout(min(2.0, max(0.001, deadline - loop.time()))):
+                    raw_res = await c.get(f"{result_prefix}{task_id}")
                 if raw_res:
                     data = json.loads(raw_res) if isinstance(raw_res, (str, bytes, bytearray)) else raw_res
-                    return handle_task_result(cast(TaskResponse, data), url, service)
+                    if not isinstance(data, dict):
+                        continue
+                    status = data.get("status")
+                    if status in ("failed", "cancelled", "archived") or (
+                        status in (None, "completed", "success", "done") and has_result_data(data)
+                    ):
+                        return handle_task_result(cast(TaskResponse, data), url, service)
             except BotError:
                 raise
             except Exception as e:
@@ -134,10 +142,12 @@ async def wait_for_media_task(
                         await progress.update(status_data.get("stage"), status_data.get("attempt"), status_data.get("reason"))
 
                     # If still in queue or active or retry -> keep waiting
-                    if task_status in ("pending", "active", "retry"):
+                    if task_status in ("pending", "active", "retry", "scheduled", "aggregating"):
                         status_failures = 0
                         continue
-                    elif task_status in ("completed", "success", "done", "failed", "cancelled") or "items" in status_data:
+                    elif task_status in ("completed", "success", "done", "failed", "cancelled", "archived") or (
+                        task_status is None and "items" in status_data
+                    ):
                         return handle_task_result(status_data, url, service)
                     elif task_status == "error":
                         raise BotError(
@@ -248,14 +258,18 @@ async def run_core_download(
             critical=True,
         )
 
-    enqueue_data = cast(EnqueueResponse, res.json())
+    try:
+        raw = res.json()
+    except ValueError:
+        raw = None
+    enqueue_data = cast(EnqueueResponse, raw) if isinstance(raw, dict) else {}
     task_id = enqueue_data.get("task_id")
-    if not task_id:
+    if not isinstance(task_id, str) or not task_id.strip():
         raise BotError(
             code=ErrorCode.INTERNAL_ERROR,
             url=url,
             service=service,
-            message=f"No task_id returned from backend: {res.text}",
+            message="No valid task_id returned from backend",
             is_logged=True,
             critical=True,
         )

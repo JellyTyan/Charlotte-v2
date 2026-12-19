@@ -45,13 +45,19 @@ def raise_media_core_error(err_data: TaskResponse, url: str, service: Services) 
     )
 
 
+def has_result_data(result_data: TaskResponse) -> bool:
+    """An Asynq completed state alone does not contain a download result."""
+    return isinstance(result_data.get("data"), dict) or isinstance(result_data.get("items"), list)
+
+
 def handle_task_result(result_data: TaskResponse, url: str, service: Services) -> dict[str, Any]:
     """Process a finished media-core task result dictionary."""
     status = result_data.get("status")
 
-    if status in ("completed", "success", "done"):
-        return result_data.get("data", cast(dict[str, Any], result_data))
-    elif status == "failed":
+    if status in ("completed", "success", "done") and has_result_data(result_data):
+        data = result_data.get("data")
+        return data if isinstance(data, dict) else cast(dict[str, Any], result_data)
+    elif status in ("failed", "archived"):
         raise_media_core_error(result_data, url, service)
     elif status == "cancelled":
         raise BotError(
@@ -62,14 +68,14 @@ def handle_task_result(result_data: TaskResponse, url: str, service: Services) -
             is_logged=False,
             critical=False,
         )
-    elif "items" in result_data:
+    elif status is None and isinstance(result_data.get("items"), list):
         return cast(dict[str, Any], result_data)
     else:
         raise BotError(
             code=ErrorCode.INTERNAL_ERROR,
             url=url,
             service=service,
-            message=f"Unknown task status: {status}",
+            message=f"Invalid or incomplete task result: {status}",
             is_logged=True,
             critical=True,
         )

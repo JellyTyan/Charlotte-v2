@@ -54,7 +54,7 @@ deps = {
     'aiogram.types': module('aiogram.types', Message=object),
     'aiogram.utils.chat_action': module('aiogram.utils.chat_action', ChatActionSender=Action),
     'utils.chat_action': module('utils.chat_action', ChatActionSender=Action),
-    'core.config': module('core.config', Config=object),
+    'core.config': module('core.config', Config=object, settings=NS(MEDIA_CORE_URL='http://custom-core:9547/')),
     'senders.media_sender': module('senders.media_sender', MediaSender=lambda: sender),
     'storage.db.repositories.media': module('storage.db.repositories.media', get_media_cache=AsyncMock()),
     'storage.db.repositories.premium': module('storage.db.repositories.premium', check_if_user_premium=premium),
@@ -289,10 +289,29 @@ class VisualTests(unittest.IsolatedAsyncioTestCase):
     async def test_youtube_metadata_and_error_contract(self):
         self.http.post.return_value = httpx.Response(200, json={'status': 'success', 'data': {'title': 'Title'}})
         self.assertEqual(await youtube.get_youtube_metadata(self.http, 'url'), {'title': 'Title'})
-        self.http.post.assert_awaited_once_with('http://media-core:9546/youtube/metadata', json={'url': 'url'}, timeout=90.0)
+        self.http.post.assert_awaited_once_with('http://custom-core:9547/youtube/metadata', json={'url': 'url'}, timeout=90.0)
         with self.assertRaises(BotError) as err:
             youtube.handle_youtube_api_errors(httpx.Response(451, json={'message': 'region'}), 'url')
         self.assertEqual(err.exception.code, ErrorCode.REGION_RESTRICTED)
+
+    async def test_youtube_metadata_invalid_envelopes(self):
+        for response in (httpx.Response(200, text='invalid json'), httpx.Response(200, json=[]),
+                         httpx.Response(200, json={'status': 'success', 'data': None})):
+            self.http.post.return_value = response
+            with self.assertRaises(BotError) as err:
+                await youtube.get_youtube_metadata(self.http, 'url')
+            self.assertEqual(err.exception.code, ErrorCode.INTERNAL_ERROR)
+
+    async def test_youtube_metadata_rate_limit_and_expired_auth(self):
+        for status, message, code, critical in (
+            (429, 'rate limit reached or captcha triggered', ErrorCode.RATE_LIMITED, False),
+            (503, 'service auth expired: replace cookies or accounts', ErrorCode.AUTH_EXPIRED, True),
+            (503, 'egress unavailable', ErrorCode.INTERNAL_ERROR, True),
+        ):
+            with self.subTest(status=status, message=message), self.assertRaises(BotError) as err:
+                youtube.handle_youtube_api_errors(httpx.Response(status, json={'message': message}), 'url')
+            self.assertEqual(err.exception.code, code)
+            self.assertEqual(err.exception.critical, critical)
 
 
 if __name__ == '__main__':
