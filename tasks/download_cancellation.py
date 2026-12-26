@@ -49,7 +49,7 @@ class DownloadScopes:
         # No await between checking capacity and registering the new scope.
         if self._scope_count >= self._max_scopes or len(self._scopes.get(user_id, ())) >= self._max_per_user:
             metrics.inc("charlotte_download_rejected_total", reason="capacity" if self._scope_count >= self._max_scopes else "per_user")
-            raise DownloadQueueFull(code=ErrorCode.RATE_LIMITED, message="Download queue is full. Try again later.", is_logged=False)
+            raise DownloadQueueFull(code=ErrorCode.QUEUE_FULL, message="Too many links are already waiting", is_logged=False)
         metrics.inc("charlotte_download_admitted_total")
         scope = DownloadScope(user_id)
         self._scope_count += 1

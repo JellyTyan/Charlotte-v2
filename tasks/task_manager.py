@@ -29,7 +29,7 @@ from .download_scheduler import DownloadScheduler
 class TaskManager:
     """Stable application-facing facade over the scheduler and Core transport."""
 
-    def __init__(self, *, max_active: int = 10, max_pending: int = 50, max_per_user: int = 3):
+    def __init__(self, *, max_active: int = 10, max_pending: int = 200, max_per_user: int = 10):
         self._scheduler = DownloadScheduler(
             max_active=max_active, max_pending=max_pending, max_per_user=max_per_user,
         )
@@ -49,21 +49,18 @@ class TaskManager:
         payload: dict[str, Any],
         http_client: httpx.AsyncClient,
         base_url: Optional[str] = None,
-        result_prefix: Optional[str] = None,
     ) -> dict[str, Any]:
         """
-        Enqueues task to media-core or lossless-core via POST /enqueue and waits for result.
+        Enqueues a task in the engine via POST /enqueue and waits for result.
         Returns the data dictionary on success, or raises BotError on failure/cancellation.
         """
         target_url = (base_url or settings.MEDIA_CORE_URL).rstrip("/")
-        if result_prefix is None:
-            result_prefix = "lossless:result:" if target_url == settings.LOSSLESS_CORE_URL.rstrip("/") else "media:result:"
 
         async with self.download_scope(user_id) as scope:
             async with self._scheduler.download_slot(user_id, scope):
                 return await run_core_download(
                     user_id, url, service, payload, http_client,
-                    target_url, result_prefix, scope.cancelled,
+                    target_url, scope.cancelled,
                 )
 
     async def run_download(self, user_id: int, url: str, coro):

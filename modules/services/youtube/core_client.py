@@ -1,7 +1,7 @@
 """YouTube-specific Core metadata, payloads and media mapping."""
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 
@@ -10,6 +10,8 @@ from core.config import settings
 from models.errors import BotError, ErrorCode
 from models.media import MediaContent, MediaType
 from models.service_list import Services
+from tasks.core_contracts import TaskResponse
+from tasks.core_results import MEDIA_CORE_ERROR_MAP, raise_media_core_error
 from tasks.task_manager import task_manager
 from utils import escape_html, build_caption, format_author_link
 
@@ -23,10 +25,13 @@ def handle_youtube_api_errors(res: httpx.Response, url: str):
     err_msg = ""
     try:
         data = res.json()
-        if isinstance(data, dict):
-            err_msg = str(data.get("message") or "")
     except Exception:
+        data = None
         err_msg = res.text or ""
+    if isinstance(data, dict):
+        err_msg = str(data.get("message") or "")
+        if data.get("error") in MEDIA_CORE_ERROR_MAP:
+            raise_media_core_error(cast(TaskResponse, data), url, Services.YOUTUBE)
 
     err_msg_lower = err_msg.lower()
 

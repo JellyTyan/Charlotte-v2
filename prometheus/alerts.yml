@@ -60,26 +60,25 @@ groups:
   - name: native-core-gateway
     rules:
       - alert: CharlotteNativeTargetDown
-        expr: up{job=~"media-core|lossless-core|egress-gateway"} == 0
+        expr: up{job=~"engine|egress-gateway"} == 0
         for: 2m
         labels:
           severity: critical
         annotations:
           summary: Native metrics target {{ $labels.job }} unavailable
-      - alert: CharlotteNativeCoreTechnicalErrors
-        expr: sum by (job) (increase({__name__=~"(media_core|lossless_core)_task_errors_total",error=~"internal_error|gateway_unavailable|result_publish_failed|timeout"}[10m])) >= 5
-        for: 2m
+      - alert: CharlotteTunnelDown
+        expr: (egress_provider_up == 0) and on(job, instance, provider) (egress_provider_probe_enabled == 1)
+        for: 10m
         labels:
           severity: warning
         annotations:
-          summary: Repeated technical errors in {{ $labels.job }}
-      - alert: CharlotteGatewayDialFailures
-        expr: sum(increase(egress_gateway_connections_opened_total{outcome=~"error|timeout"}[5m])) >= 5
-        for: 2m
+          summary: Tunnel {{ $labels.provider }} is down
+      - alert: CharlotteEngineCleanupFailing
+        expr: increase(engine_gc_errors_total[1h]) >= 3
         labels:
           severity: warning
         annotations:
-          summary: Repeated egress gateway connection failures
+          summary: The engine cannot delete old files
   - name: infrastructure
     rules:
       - alert: CharlotteExporterUnavailable

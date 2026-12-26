@@ -7,6 +7,7 @@ from aiogram.types import Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import settings
+from core.error_handler import report_error
 from models.errors import BotError, ErrorCode
 from models.media import MediaContent, MediaType
 from models.service_list import Services
@@ -51,9 +52,11 @@ async def process_music_track(
     services, and keep SoundCloud's single pre-I/O commit.
     """
     isrc = track_meta["isrc"]
-    cache_key_lossless = f"{isrc}:lossless"
-    cache_key_default = f"{isrc}:default"
     service_name = service.value.lower()
+    # Not every track has an ISRC, and an empty one would be shared by different songs.
+    cache_id = isrc or f"{service_name}:{track_meta['id']}"
+    cache_key_lossless = f"{cache_id}:lossless"
+    cache_key_default = f"{cache_id}:default"
     send_manager = MediaSender()
     target_cache_key = cache_key_lossless if lossless_mode else cache_key_default
     cached = await cache_check(db_session, target_cache_key)
@@ -91,6 +94,9 @@ async def process_music_track(
         except BotError as e:
             if e.code == ErrorCode.DOWNLOAD_CANCELLED or isinstance(e, DownloadQueueFull):
                 raise
+            if e.code == ErrorCode.AUTH_EXPIRED:
+                # The user still gets the track, but the admin must know why quality dropped.
+                await report_error(e, bot=message.bot, message=message, user_id=user_id, service=service, notify=False)
             logger.info(f"Lossless unavailable for {isrc}, falling back to standard quality")
             current_lossless = False
 

@@ -1,0 +1,23 @@
+name: Deploy
+# Started by hand: Actions -> Deploy -> Run workflow. The VPS pulls the code and builds the bot itself.
+on: workflow_dispatch
+permissions: {}
+concurrency:
+  group: deploy
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - name: Update the VPS
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+          APP_DIR: ${{ secrets.VPS_APP_DIR }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/id; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
+          ssh -i ~/.ssh/id "$TARGET" "cd '$APP_DIR' && ./scripts/deploy.sh"

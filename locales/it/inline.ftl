@@ -3,10 +3,11 @@ inline-url-received = Ho ricevuto il tuo link, ora ci do un'occhiata...
     { $url }
 inline-download-title = Scarica con Charlotte
 inline-download-desc = Accidenti, è un po' pesante! Tocca qui per scaricarlo in questa chat.
-inline-download-msg = Ho trovato qualcosa su { $service }!
+inline-download-msg = ⏳ Sto scaricando da { $service }, un attimo…
+inline-dm-msg = Questo posso mandarlo solo in chat privata. Tocca il pulsante qui sotto.
     
     Per ritirare il file, apri la mia chat con il pulsante qui sotto:
-inline-download-btn = 📥 Ritira il file
+inline-download-btn = 📥 Apri in chat privata
 
 inline-hint-saves-title = La mia libreria
 inline-hint-saves-desc = Scrivi il nome di un contenuto salvato (es. gattini, meme...)

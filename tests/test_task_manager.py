@@ -15,9 +15,9 @@ from test_stage1 import manager_module, module, patched_modules, task_modules
 core = task_modules['core_client']
 
 
-def cache_modules(media=None, bot=None):
+def cache_modules(bot=None):
     return {'storage.cache.redis_client': module('storage.cache.redis_client',
-                                                media_redis_client=media, redis_client=bot)}
+                                                redis_client=bot)}
 
 
 class CoreContractTests(unittest.IsolatedAsyncioTestCase):
@@ -37,7 +37,7 @@ class CoreContractTests(unittest.IsolatedAsyncioTestCase):
     def test_error_contract(self):
         for error, code, critical in [('auth_expired', ErrorCode.AUTH_EXPIRED, True),
                                        ('not_found', ErrorCode.NOT_FOUND, False),
-                                       ('future_error', ErrorCode.INTERNAL_ERROR, False)]:
+                                       ('future_error', ErrorCode.INTERNAL_ERROR, True)]:
             with self.subTest(error=error), self.assertRaises(BotError) as ctx:
                 manager_module.handle_task_result({'status': 'failed', 'error': error}, 'url', Services.SPOTIFY)
             self.assertEqual(ctx.exception.code, code)
@@ -45,67 +45,53 @@ class CoreContractTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(ctx.exception.url, 'url')
             self.assertEqual(ctx.exception.service, Services.SPOTIFY)
 
-    async def test_lossless_routing_second_redis_and_metrics(self):
+    async def test_lossless_routing_ack_registration_and_metrics(self):
         tm = manager_module.TaskManager()
-        first = Mock(get=AsyncMock(return_value=None))
-        data = {'items': [{'future': 'value'}]}
-        second = Mock(get=AsyncMock(return_value=json.dumps({'status': 'done', 'data': data})))
+        data = {'audio_path': '/app/storage/temp/a/out/a.mp3'}
         calls = []
         def respond(request):
-            calls.append((request.url.host, request.url.path, json.loads(request.content)))
-            return httpx.Response(202, json={'task_id': 'job'})
+            calls.append((request.url.host, request.url.path))
+            if request.url.path == '/enqueue':
+                self.assertEqual(json.loads(request.content), {'url': 'url'})
+                return httpx.Response(202, json={'task_id': 'job'})
+            return httpx.Response(200, json={'status': 'completed', 'data': data})
         key = ('charlotte_core_operation_duration_seconds',
                (('backend', 'lossless'), ('outcome', 'success'), ('service', 'Spotify')))
         before = metrics.histograms.get(key, ([0], 0))[0][-1]
-        progress = Mock(close=AsyncMock())
-        with patched_modules(cache_modules(first, second)), patch.object(core.StatusMessage, 'from_context', return_value=progress):
+        progress = Mock(update=AsyncMock(), close=AsyncMock())
+        with patch.object(core.StatusMessage, 'from_context', return_value=progress), patch.object(core, 'register') as register:
             async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
                 result = await tm.run_media_download(1, 'url', Services.SPOTIFY, {'url': 'url'}, client,
                                                      base_url='http://lossless/')
         self.assertEqual(result, data)
-        self.assertEqual(calls, [('lossless', '/enqueue', {'url': 'url'})])
-        first.get.assert_awaited_once_with('lossless:result:job')
-        second.get.assert_awaited_once_with('lossless:result:job')
+        self.assertEqual(calls, [('lossless', '/enqueue'), ('lossless', '/status/job')])
+        register.assert_called_once_with(data, 'http://lossless/tasks/job/ack')
         progress.close.assert_awaited_once()
         self.assertEqual(metrics.histograms[key][0][-1], before + 1)
         self.assertEqual(tm.metrics_snapshot()['admitted'], 0)
 
-    async def test_http_fallback_reports_progress_and_keeps_custom_prefix(self):
-        tm = manager_module.TaskManager()
-        cache = Mock(get=AsyncMock(side_effect=OSError('Redis unavailable')))
-        progress = Mock(update=AsyncMock(), close=AsyncMock())
+    async def test_status_polling_reports_progress(self):
+        progress = Mock(update=AsyncMock())
         replies = iter([{'status': 'active', 'stage': 'downloading', 'attempt': 1, 'reason': None},
                         {'status': 'done', 'data': {'items': []}}])
-        paths = []
-        def respond(request):
-            paths.append(request.url.path)
-            if request.url.path == '/enqueue':
-                return httpx.Response(200, json={'task_id': 'job'})
-            return httpx.Response(200, json=next(replies))
-        # Short-circuit only the polling timer, not the scheduler or transport.
-        async def fast_wait(awaitable, timeout):
-            awaitable.close()
-            raise TimeoutError
-        real_wait = core.wait_for_media_task
-        async def poll(**kwargs):
-            return await real_wait(**kwargs, status_timeout=0)
-        with patched_modules(cache_modules(cache)), patch.object(core.StatusMessage, 'from_context', return_value=progress), \
-             patch.object(core, 'wait_for_media_task', side_effect=poll), patch.object(core.asyncio, 'wait_for', side_effect=fast_wait):
-            async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-                self.assertEqual(await tm.run_media_download(1, 'url', Services.YOUTUBE, {}, client,
-                                                            result_prefix='custom:'), {'items': []})
-        self.assertEqual(paths, ['/enqueue', '/status/job', '/status/job'])
-        self.assertEqual(cache.get.await_count, 2)
-        cache.get.assert_awaited_with('custom:job')
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=next(replies)))) as client:
+            self.assertEqual(await core.wait_for_media_task('job', 'url', Services.YOUTUBE, 1, client, progress=progress,
+                                                            cancel_event=asyncio.Event(), poll_interval=0), {'items': []})
         progress.update.assert_any_await('downloading', 1, None)
-        progress.close.assert_awaited_once()
+
+    async def test_enqueue_refusal_keeps_the_error_code(self):
+        client = Mock(post=AsyncMock(return_value=httpx.Response(400, json={'status': 'error', 'error': 'invalid_url'})))
+        with self.assertRaises(BotError) as ctx:
+            await manager_module.TaskManager().run_media_download(1, 'url', Services.YOUTUBE, {}, client)
+        self.assertEqual(ctx.exception.code, ErrorCode.INVALID_URL)
+        self.assertFalse(ctx.exception.critical)
 
     async def test_status_failure_limit_cancels_remote_task(self):
         calls = []
         def respond(request):
             calls.append(request.url.path)
             return httpx.Response(503 if request.method == 'GET' else 200)
-        with patched_modules(cache_modules()), patch.object(core.asyncio, 'sleep', new=AsyncMock()):
+        with patch.object(core.asyncio, 'sleep', new=AsyncMock()):
             async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
                 with self.assertRaises(BotError) as ctx:
                     await manager_module.wait_for_media_task('job', 'url', Services.YOUTUBE, 1, client,
@@ -116,16 +102,15 @@ class CoreContractTests(unittest.IsolatedAsyncioTestCase):
     async def test_external_cancel_after_enqueue_closes_progress(self):
         tm = manager_module.TaskManager()
         polling = asyncio.Event()
-        async def get_result(key):
-            polling.set()
-            await asyncio.Event().wait()
-        cache = Mock(get=AsyncMock(side_effect=get_result))
         progress = Mock(close=AsyncMock())
         paths = []
-        def respond(request):
+        async def respond(request):
+            if request.method == 'GET':
+                polling.set()
+                await asyncio.Event().wait()
             paths.append(request.url.path)
             return httpx.Response(200, json={'task_id': 'job'})
-        with patched_modules(cache_modules(cache)), patch.object(core.StatusMessage, 'from_context', return_value=progress):
+        with patch.object(core.StatusMessage, 'from_context', return_value=progress):
             async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
                 task = asyncio.create_task(tm.run_media_download(1, 'url', Services.YOUTUBE, {}, client))
                 try:
@@ -164,7 +149,7 @@ class CoreContractTests(unittest.IsolatedAsyncioTestCase):
                 def respond(request):
                     calls.append(request.url.path)
                     return httpx.Response(200, json=next(responses))
-                with patched_modules(cache_modules()), patch.object(core.asyncio, 'sleep', new=AsyncMock()):
+                with patch.object(core.asyncio, 'sleep', new=AsyncMock()):
                     async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
                         if expected:
                             with self.assertRaises(BotError) as ctx:
@@ -173,22 +158,6 @@ class CoreContractTests(unittest.IsolatedAsyncioTestCase):
                         else:
                             self.assertEqual(await core.wait_for_media_task('job', 'url', Services.SPOTIFY, 1, client), terminal['data'])
                 self.assertEqual(calls, ['/status/job'] * 3)
-
-    async def test_incomplete_redis_result_falls_back_to_http(self):
-        for invalid in ('{"status":"completed"}', '{"status":"active","items":[]}', '[]', 'not json'):
-            with self.subTest(invalid=invalid):
-                cache = Mock(get=AsyncMock(return_value=invalid))
-                with patched_modules(cache_modules(cache)), patch.object(core.asyncio, 'sleep', new=AsyncMock()):
-                    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda req: httpx.Response(200, json={'status': 'completed', 'data': {'items': []}}))) as client:
-                        self.assertEqual(await core.wait_for_media_task('job', 'url', Services.YOUTUBE, 1, client, status_timeout=0), {'items': []})
-
-    async def test_redis_stall_is_bounded(self):
-        async def stall(key):
-            await asyncio.Event().wait()
-        cache = Mock(get=AsyncMock(side_effect=stall))
-        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda req: httpx.Response(200, json={'status': 'done', 'data': {'items': []}}))) as client:
-            with patched_modules(cache_modules(cache)), patch.object(core.asyncio, 'sleep', new=AsyncMock()):
-                self.assertEqual(await asyncio.wait_for(core.wait_for_media_task('job', 'url', Services.YOUTUBE, 1, client, status_timeout=0), timeout=3), {'items': []})
 
     async def test_resolve_cache_hit_success_and_failed_resolution(self):
         cache = Mock(get=AsyncMock(side_effect=['cached', None, None]), set=AsyncMock())

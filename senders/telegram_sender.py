@@ -5,7 +5,6 @@ from typing import List, Optional, Union
 from aiogram import types
 from aiogram.exceptions import (
     TelegramEntityTooLarge,
-    TelegramBadRequest,
     TelegramNetworkError,
     TelegramAPIError,
 )
@@ -21,6 +20,11 @@ from senders.media_files import check_file_size, get_input_media, get_thumb
 from senders.retry import with_retry
 
 logger = logging.getLogger("senders.media_sender")
+
+
+def wants_document(settings, service: Optional[str], content: List[MediaContent]) -> bool:
+    service_settings = getattr(settings.services, service, None) if service else None
+    return bool(getattr(service_settings, "raw", False)) or any(item.as_document for item in content)
 
 
 class TelegramSender:
@@ -53,7 +57,7 @@ class TelegramSender:
         service_settings = (
             getattr(settings.services, service, None) if service else None
         )
-        send_as_raw = getattr(service_settings, "raw", False) or any(item.as_document for item in content)
+        send_as_raw = wants_document(settings, service, content)
 
         for i in range(0, len(content), 10):
             group_items = content[i : i + 10]
@@ -146,7 +150,7 @@ class TelegramSender:
                         e = raw_e
 
                 from core.error_handler import _is_ignorable_tg_error
-                if isinstance(e, TelegramBadRequest) and _is_ignorable_tg_error(e):
+                if _is_ignorable_tg_error(e):
                     raise
                 raise BotError(
                     code=ErrorCode.SEND_ERROR,
@@ -198,6 +202,9 @@ class TelegramSender:
                 is_logged=True,
             ) from None
         except (TelegramNetworkError, TelegramAPIError) as e:
+            from core.error_handler import _is_ignorable_tg_error
+            if _is_ignorable_tg_error(e):
+                raise
             raise BotError(
                 code=ErrorCode.SEND_ERROR,
                 message=f"Failed to send audio via Telegram: {e}",

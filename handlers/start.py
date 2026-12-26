@@ -8,7 +8,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from fluentogram import TranslatorHub, TranslatorRunner
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from storage.cache.redis_client import cache_get, cache_delete
+from storage.cache.redis_client import cache_get
 from storage.db.crud import create_user, create_chat, get_user_settings, update_user_settings
 
 
@@ -51,10 +51,12 @@ async def start_command(
         from models.media import MediaContent, MediaType
         from senders.media_sender import MediaSender
         content = [MediaContent(**{**d, "type": MediaType(d["type"])}) for d in data["items"]]
-        await MediaSender().send(message, content, skip_reaction=True, service=data.get("service"), db_session=db_session)
+        sender = MediaSender()
+        await sender.restore_format(message, content, data.get("service"), db_session)
+        await sender.send(message, content, skip_reaction=True, service=data.get("service"), db_session=db_session)
         return None
 
-    if command.args:
+    if command.args and command.args != "inline":  # "inline": the button above empty inline results
         url_hash = command.args
 
         cached_data = await cache_get(f"inline_url:{url_hash}")
@@ -62,8 +64,6 @@ async def start_command(
 
         if not url:
             return await message.answer(i18n.inline.url.expired())
-
-        await cache_delete(f"inline_url:{url_hash}")
 
         await message.answer(i18n.inline.url.received(url=url))
 

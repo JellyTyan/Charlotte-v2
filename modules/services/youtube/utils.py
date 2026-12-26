@@ -129,6 +129,16 @@ async def cache_check(db_session: AsyncSession, key: str) -> List[MediaContent] 
     )]
 
 
+async def cached_videos(db_session: AsyncSession, url: str) -> List[MediaContent] | None:
+    """The best quality of this video that is already in Telegram."""
+    metadata = await metadata_from_cache(db_session, url)
+    for option in (metadata or {}).get("options", []):
+        cached = await cache_check(db_session, get_cache_key(url, option["target_height"]))
+        if cached and cached[0].telegram_file_id:
+            return cached
+    return None
+
+
 async def cached_items(db_session: AsyncSession, url: str, options: list, has_audio: bool) -> list[str]:
     """item_ids (v_1080, audio) already in media cache, i.e. sendable instantly."""
     keys = {get_cache_key(url, o.get("target_height", 0)): f"v_{o.get('target_height', 0)}" for o in options}

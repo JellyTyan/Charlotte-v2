@@ -5,23 +5,24 @@ from typing import Awaitable, Callable, List, Optional
 
 from aiogram import types
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.utils.chat_action import ChatActionSender
+from utils.chat_action import ChatActionSender
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.media import MediaContent, MediaType
+from utils.engine_files import is_private
 from utils.media_paths import validate_media_items
 from models.errors import BotError, ErrorCode
 from storage.db.repositories.settings import get_user_settings, get_chat_settings
 from models.settings import UserSettingsJson
 from models.service_list import Services
 from core.metrics import metrics
-from senders.captions import AD_TEXT as AD_TEXT
+from senders.captions import AD_TEXT as AD_TEXT, inline_caption
 from senders.media_content import get_service_enum, parse_media
 from senders.media_files import FileLifecycle
 from senders.retry import with_retry as with_retry
 from senders.dm_fallback import DM_FIELDS as DM_FIELDS, offer_dm
 from senders.media_cache import MediaCache
-from senders.telegram_sender import TelegramSender
+from senders.telegram_sender import TelegramSender, wants_document
 from senders.delivery_events import (
     NEGATIVITY_EMOJIS as NEGATIVITY_EMOJIS,
     REACTION_EMOJIS as REACTION_EMOJIS,
@@ -36,6 +37,30 @@ class MediaSender:
         self._telegram = TelegramSender(ChatActionSender)
         self._cache = MediaCache(self._telegram)
         self._files = FileLifecycle()
+
+    @staticmethod
+    async def _settings(message: types.Message, db_session: Optional[AsyncSession]):
+        if not db_session:
+            return UserSettingsJson()
+        get = get_chat_settings if message.chat.id < 0 else get_user_settings
+        return await get(db_session, message.chat.id)
+
+    async def restore_format(
+        self,
+        message: types.Message,
+        cached: List[MediaContent],
+        service: Optional[str],
+        db_session: AsyncSession,
+        cache_key: Optional[str] = None,
+    ) -> bool:
+        """Make cached videos available in the format this chat wants. False: download again."""
+        settings = await self._settings(message, db_session)
+        await db_session.commit()  # never hold the transaction during upload
+        before = [(c.telegram_file_id, c.telegram_document_file_id) for c in cached]
+        ok = await self._cache.restore(message.bot, cached, wants_document(settings, service, cached))
+        if cache_key and service and before != [(c.telegram_file_id, c.telegram_document_file_id) for c in cached]:
+            await self._cache.save(cached, cache_key, service, cached[0].title, db_session)
+        return ok
 
     async def send(
         self,
@@ -61,9 +86,14 @@ class MediaSender:
             self._files.collect(content)
 
             validate_media_items(content)
+            if is_private(content):
+                cache_key = None
 
             # 2. Парсим медиа
             media_items, audio_items, gif_items, caption = parse_media(content)
+
+            # Настройки нужны до дампа: видео загружается один раз, сразу в нужном виде
+            settings = await self._settings(message, db_session)
 
             # The caller may have read cache/settings; never hold that transaction during upload.
             if db_session is not None:
@@ -78,7 +108,9 @@ class MediaSender:
             else:
                 dump_action = "upload_photo"
             async with ChatActionSender(bot=message.bot, chat_id=message.chat.id, action=dump_action):
-                dump_success = await self._cache.dump(message.bot, content)
+                dump_success = await self._cache.dump(
+                    message.bot, content, wants_document(settings, service, content)
+                )
 
             # 4. Сохранение в БД (до отправки, если дамп успешен)
             if dump_success and cache_key and db_session and service:
@@ -86,14 +118,14 @@ class MediaSender:
                     content, cache_key, service, caption, db_session
                 )
 
-            # 5. Получаем настройки пользователя/чата
-            settings = UserSettingsJson()  # Fallback
-            if db_session:
-                settings = (
-                    await get_chat_settings(db_session, message.chat.id)
-                    if message.chat.id < 0
-                    else await get_user_settings(db_session, message.chat.id)
+            if getattr(message, "inline_message_id", None):
+                await message.deliver(
+                    content, wants_document(settings, service, content),
+                    # Telegram itself writes "via @bot" above inline messages, no signature needed.
+                    None if audio_items and not media_items else await inline_caption(caption, settings, service),
                 )
+                await record_success(message, db_session, service)
+                return
 
             show_ad = True
             if settings and hasattr(settings.profile, "bot_sign"):

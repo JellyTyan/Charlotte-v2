@@ -18,10 +18,10 @@ def download_outcome(exc):
 
 def observe_core(fn):
     @wraps(fn)
-    async def wrapped(self, user_id, url, service, payload, http_client, base_url=None, result_prefix=None):
+    async def wrapped(self, user_id, url, service, payload, http_client, base_url=None):
         target = (base_url or settings.MEDIA_CORE_URL).rstrip("/")
         backend = "lossless" if target == settings.LOSSLESS_CORE_URL.rstrip("/") else "media"
         label = service.value if isinstance(service, Services) else "other"
         with timed("charlotte_core_operation_duration_seconds", classify=download_outcome, backend=backend, service=label):
-            return await fn(self, user_id, url, service, payload, http_client, base_url, result_prefix)
+            return await fn(self, user_id, url, service, payload, http_client, base_url)
     return wrapped

@@ -117,6 +117,7 @@ error-download-canceled = Dobře, stahování jsem zastavila.
 error-generic = Jejda, něco se pokazilo, promiň.
 error-not-supported = Tenhle odkaz zatím neumím stáhnout, promiň. Možná je to stránka, ne samotný soubor?
 error-rate-limited = Služba mě žádá, abych chvíli počkala. Zkusíš to za minutku?
+error-queue-full = Už mi ve frontě čeká moc odkazů. Pošleš mi tenhle znovu o něco později?
 error-preview-only = Podařilo se stáhnout jen 30sekundovou ukázku, nikoliv celou skladbu, promiň.
 
 download-cancel = Ruším! Už jsem to zastavila.

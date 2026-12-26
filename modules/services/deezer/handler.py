@@ -4,7 +4,7 @@ import logging
 import httpx
 from aiogram import F, Router
 from aiogram.types import Message
-from aiogram.utils.chat_action import ChatActionSender
+from utils.chat_action import ChatActionSender
 from fluentogram import TranslatorRunner
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,7 +41,7 @@ async def process_track(
     )
 
 
-@deezer_router.message(F.text.regexp(DEEZER_REGEX))
+@deezer_router.message(F.text.regexp(DEEZER_REGEX, mode="search"))
 async def deezer_handler(
     message: Message,
     config: Config,

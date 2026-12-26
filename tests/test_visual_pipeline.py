@@ -3,7 +3,7 @@ import unittest
 from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace as NS
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
 
@@ -47,10 +47,10 @@ chat_settings = AsyncMock()
 resolve = AsyncMock()
 react = AsyncMock()
 notify = AsyncMock()
-sender = NS(send=AsyncMock())
+sender = NS(send=AsyncMock(), restore_format=AsyncMock(return_value=True))
 text_utils = load('stage45_text_utils', 'utils/text_utils.py', {})
 deps = {
-    'aiogram': module('aiogram', F=NS(text=NS(regexp=lambda expr: expr)), Router=Router),
+    'aiogram': module('aiogram', F=NS(text=NS(regexp=lambda expr, **kw: expr)), Router=Router),
     'aiogram.types': module('aiogram.types', Message=object),
     'aiogram.utils.chat_action': module('aiogram.utils.chat_action', ChatActionSender=Action),
     'utils.chat_action': module('utils.chat_action', ChatActionSender=Action),
@@ -166,6 +166,16 @@ class VisualTests(unittest.IsolatedAsyncioTestCase):
         self.session.commit.assert_not_awaited()
         manager.run_media_download.assert_not_awaited()
         self.assertLess(events.index('choose:enter'), events.index('resolve'))
+
+    async def test_unconvertible_cached_video_is_downloaded_again(self):
+        cache.side_effect = None
+        cache.return_value = [MediaContent(type=MediaType.VIDEO, telegram_file_id='cached')]
+        self.addCleanup(setattr, cache, 'return_value', None)
+        with patch.object(sender, 'restore_format', AsyncMock(return_value=False)):
+            await self.invoke('tiktok', 'https://www.tiktok.com/@a/video/123', caption=True)
+        manager.run_media_download.assert_awaited_once()
+        sender.send.assert_awaited_once()
+        self.assertIsNotNone(sender.send.await_args.kwargs['cache_key'])
 
     async def test_douyin_short_url_and_background_audio(self):
         self.resolved = 'https://www.douyin.com/note/321#fragment'

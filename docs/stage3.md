@@ -7,8 +7,8 @@ Stage 2.1 is closed as a standalone milestone by project decision, not as proof 
 Production Compose starts Prometheus on the private `charlotte-net` network and enables Charlotte's `/metrics` on port 9108. Neither service publishes its port to the host. Grafana retains Loki as its default datasource and adds a provisioned Prometheus datasource and dashboard **Charlotte — Runtime overview**. Dev stays unchanged (metrics listener disabled, no monitoring services, no gateway). Prometheus uses a separate named volume, 15-day retention and a 2 GB TSDB retention target (not a hard filesystem quota). No Alembic migration or dependency lock change is needed. The endpoint uses aiohttp already pinned transitively by aiogram; the small in-process registry implements Prometheus text 0.0.4 and does not expose IDs, URLs, payment charges, tokens or exception text.
 
 ```sh
-docker compose --profile production config --quiet
-docker compose --profile production up -d --build
+docker compose --profile monitoring config --quiet
+docker compose --profile monitoring up -d --build
 docker compose ps
 docker compose logs --tail=100 prometheus charlotte grafana
 docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml

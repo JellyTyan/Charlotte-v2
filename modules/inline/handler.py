@@ -1,12 +1,14 @@
 import hashlib
 import logging
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.types import (
+    CallbackQuery,
     InlineQuery,
     InlineQueryResultCachedVideo,
     InlineQueryResultCachedPhoto,
     InlineQueryResultCachedAudio,
     InlineQueryResultCachedGif,
+    InlineQueryResultsButton,
     ChosenInlineResult,
 )
 from aiogram.exceptions import TelegramBadRequest
@@ -16,6 +18,7 @@ from storage.db.crud import (
     increment_save_uses,
     search_cached_music,
 )
+from modules.inline.links import BUTTON_PREFIX, RESULT_PREFIX, download_chosen, link_results, press_wait_button
 from storage.cache.redis_client import cache_get, cache_delete
 from utils.recent_downloads import get_recent_downloads
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -69,8 +72,7 @@ def _build_recent_inline_result(item: dict, idx: int):
     if not file_id or m_type not in VISUAL_MEDIA_TYPES:
         return None
 
-    raw_title = item.get("title") or "Недавнее"
-    title = f"🕒 {raw_title}"
+    title = f"🕒 {item.get('title') or ''}".strip()
     res_id = f"recent_{idx}_{hashlib.md5(file_id.encode(), usedforsecurity=False).hexdigest()[:8]}"
 
     if m_type == "video":
@@ -95,23 +97,36 @@ async def _safe_answer_inline(
     cache_time: int = 3,
     is_personal: bool = True,
     offset: int = 0,
+    i18n: TranslatorRunner | None = None,
 ):
-    """Отдаёт страницу results[offset:offset+50] с next_offset; перехватывает TelegramBadRequest.
+    """Отдаёт страницу results[offset:offset+50] с next_offset.
 
     results — полный список до offset + INLINE_PAGE + 1 элементов (лишний = есть следующая страница)."""
     end = offset + INLINE_PAGE
     next_offset = str(end) if len(results) > end and end < INLINE_MAX_RESULTS else ""
     results = results[offset:end]
-    try:
-        return await inline_query.answer(
-            results, cache_time=cache_time, is_personal=is_personal, next_offset=next_offset
-        )
-    except TelegramBadRequest as e:
-        logger.warning(f"Failed to answer inline query with {len(results)} items: {e}")
+    button = None
+    if not results and not offset and i18n:
+        button = InlineQueryResultsButton(text=i18n.get("inline-empty-search-title"), start_parameter="inline")
+    # Telegram rejects the whole page because of one bad file and does not name it:
+    # halve the page until a part of it is accepted.
+    # ponytail: the other half is lost, store the real media type of every file if that ever matters
+    queue = [results]
+    for _ in range(8):
+        if not queue:
+            return
+        part = queue.pop(0)
         try:
-            return await inline_query.answer([], cache_time=1, is_personal=True)
-        except Exception:
-            logger.debug("best-effort call failed", exc_info=True)
+            return await inline_query.answer(
+                part, cache_time=cache_time, is_personal=is_personal, next_offset=next_offset, button=button,
+            )
+        except TelegramBadRequest as e:
+            logger.warning(f"Failed to answer inline query with {len(part)} items: {e}")
+            if "query is too old" in str(e).lower():
+                return
+            if len(part) > 1:
+                half = len(part) // 2
+                queue += [part[:half], part[half:]]
 
 
 @inline_router.inline_query()
@@ -122,6 +137,7 @@ async def inline_main_handler(
 ):
     """
     Инлайн-поиск медиа:
+    0. Ссылка на поддерживаемый сервис -> скачивание (modules/inline/links.py)
     1. Хэштег #recent (#recents, #недавнее) -> до 15 недавних загрузок пользователя (без музыки)
     2. Запрос paste -> вставка последнего скопированного через /copy медиа из Redis (1 час)
     3. Хэштег #music (#музыка, 🎵) -> поиск музыки в кэше бота
@@ -134,6 +150,11 @@ async def inline_main_handler(
     q_lower = raw_query.lower()
     offset = _offset(inline_query)
     limit = offset + INLINE_PAGE + 1
+
+    # 0. ССЫЛКА — готовый файл из кэша или заготовка, которую заменит скачанный файл
+    links = await link_results(raw_query, user_id, inline_query.bot, db_session, i18n)
+    if links is not None:
+        return await _safe_answer_inline(inline_query, links, cache_time=1, is_personal=True, i18n=i18n)
 
     # 1. ХЭШТЕГ #recent — до 15 недавних загрузок за 12 часов
     is_recent, recent_query = _match_hashtag(raw_query, RECENT_TAGS)
@@ -148,7 +169,7 @@ async def inline_main_handler(
                 if res:
                     seen_file_ids.add(fid)
                     results.append(res)
-        return await _safe_answer_inline(inline_query, results, cache_time=1, is_personal=True)
+        return await _safe_answer_inline(inline_query, results, cache_time=1, is_personal=True, i18n=i18n)
 
     # 2. ВСТАВКА ИЗ БУФЕРА ОБМЕНА: paste (или #paste, вставить, буфер)
     if q_lower in PASTE_TRIGGERS:
@@ -157,7 +178,7 @@ async def inline_main_handler(
         if copied and isinstance(copied, dict):
             file_id = copied.get("file_id")
             m_type = copied.get("media_type")
-            title = f"📋 {copied.get('title') or 'Вставить из буфера'}"
+            title = f"📋 {copied.get('title') or ''}".strip()
 
             res_id = f"paste_{user_id}"
             if m_type == "video":
@@ -169,7 +190,7 @@ async def inline_main_handler(
             elif m_type == "gif":
                 results.append(InlineQueryResultCachedGif(id=res_id, title=title, gif_file_id=file_id, caption=None))
 
-        return await _safe_answer_inline(inline_query, results, cache_time=1, is_personal=True)
+        return await _safe_answer_inline(inline_query, results, cache_time=1, is_personal=True, i18n=i18n)
 
     # 3. ХЭШТЕГ #music (или #музыка, 🎵) — поиск музыки
     is_music, music_query = _match_hashtag(raw_query, MUSIC_TAGS)
@@ -188,7 +209,7 @@ async def inline_main_handler(
                 )
             )
         # same results for everyone: let Telegram serve repeats from its own cache
-        return await _safe_answer_inline(inline_query, results, cache_time=300, is_personal=False, offset=offset)
+        return await _safe_answer_inline(inline_query, results, cache_time=300, is_personal=False, offset=offset, i18n=i18n)
 
     # 4. ХЭШТЕГ #saved (или #saves) — поиск только по личным сохранёнкам
     is_saved, saved_query = _match_hashtag(raw_query, SAVED_TAGS)
@@ -201,7 +222,7 @@ async def inline_main_handler(
             item = _build_save_inline_result(save, is_own=True)
             if item:
                 results.append(item)
-        return await _safe_answer_inline(inline_query, results, cache_time=3, is_personal=True, offset=offset)
+        return await _safe_answer_inline(inline_query, results, cache_time=3, is_personal=True, offset=offset, i18n=i18n)
 
     # 5. ПУСТОЙ ЗАПРОС (@bot): структурированная выдача без перегруза
     if not raw_query:
@@ -215,7 +236,7 @@ async def inline_main_handler(
             m_type = copied.get("media_type")
             if file_id and m_type in VISUAL_MEDIA_TYPES:
                 seen_file_ids.add(file_id)
-                title = f"📋 {copied.get('title') or 'Вставить из буфера'}"
+                title = f"📋 {copied.get('title') or ''}".strip()
                 res_id = f"paste_{user_id}"
                 if m_type == "video":
                     results.append(InlineQueryResultCachedVideo(id=res_id, title=title, video_file_id=file_id, caption=None))
@@ -258,7 +279,7 @@ async def inline_main_handler(
                         seen_file_ids.add(save.telegram_file_id)
                         results.append(res)
 
-        return await _safe_answer_inline(inline_query, results, cache_time=1, is_personal=True, offset=offset)
+        return await _safe_answer_inline(inline_query, results, cache_time=1, is_personal=True, offset=offset, i18n=i18n)
 
     # 6. ПОИСК ПО ТЕКСТУ (@bot <текст>)
     results = []
@@ -280,19 +301,24 @@ async def inline_main_handler(
             if item:
                 results.append(item)
 
-    return await _safe_answer_inline(inline_query, results, cache_time=3, is_personal=True, offset=offset)
+    return await _safe_answer_inline(inline_query, results, cache_time=3, is_personal=True, offset=offset, i18n=i18n)
 
 
 @inline_router.chosen_inline_result()
 async def handle_chosen_inline_result(
     chosen: ChosenInlineResult,
     db_session: AsyncSession,
+    i18n: TranslatorRunner,
+    **data,
 ):
     """
     Обработка выбора инлайн-результата:
     1. save_*: увеличивает uses_count для сохранёнки/мема
     2. paste_*: очищает буфер обмена пользователя в Redis после вставки
+    3. dl_*: скачивает ссылку и заменяет заготовку файлом
     """
+    if chosen.result_id.startswith(RESULT_PREFIX):
+        return await download_chosen(chosen, db_session=db_session, i18n=i18n, **data)
     if chosen.result_id.startswith("save_"):
         try:
             save_id = int(chosen.result_id.split("_")[1])
@@ -308,3 +334,12 @@ async def handle_chosen_inline_result(
         except Exception as e:
             logger.debug(f"Failed to clear clipboard: {e}")
 
+
+@inline_router.callback_query(F.data.startswith(BUTTON_PREFIX))
+async def handle_wait_button(
+    callback: CallbackQuery,
+    db_session: AsyncSession,
+    i18n: TranslatorRunner,
+    **data,
+):
+    await press_wait_button(callback, i18n=i18n, db_session=db_session, **data)

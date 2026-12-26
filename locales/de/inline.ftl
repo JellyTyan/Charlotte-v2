@@ -3,10 +3,11 @@ inline-url-received = Link empfangen, schaue ihn mir an...
     { $url }
 inline-download-title = Über Charlotte herunterladen
 inline-download-desc = Oha, ganz schön groß! Tippe hier, um es direkt in diesem Chat herunterzuladen.
-inline-download-msg = Habe etwas auf { $service } gefunden!
+inline-download-msg = ⏳ Ich lade es von { $service } herunter, einen Moment…
+inline-dm-msg = Das kann ich nur im privaten Chat schicken. Tippe auf den Button unten.
 
     Hol dir die Datei — wechsle über den Button unten in meinen Chat:
-inline-download-btn = 📥 Datei abrufen
+inline-download-btn = 📥 Im privaten Chat öffnen
 
 inline-hint-saves-title = Meine Mediathek
 inline-hint-saves-desc = Gib den Namen des gespeicherten Mediums ein (z. B. Katzen, Meme...)

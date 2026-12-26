@@ -25,7 +25,9 @@ def handle_lossless_response(response: httpx.Response, url: str, service: Servic
         if data.get("status") == "error" or response.status_code != 200:
             is_error = True
             err_obj = data.get("error", {})
-            if isinstance(err_obj, dict):
+            if isinstance(err_obj, str):
+                error_code_str = err_obj
+            elif isinstance(err_obj, dict):
                 error_code_str = err_obj.get("code")
                 error_msg = err_obj.get("message")
             if not error_msg:
@@ -40,9 +42,12 @@ def handle_lossless_response(response: httpx.Response, url: str, service: Servic
         return data
 
     # Default fallback mapped code
+    from tasks.core_results import MEDIA_CORE_ERROR_MAP
     mapped_code = ErrorCode.INTERNAL_ERROR
 
-    if error_code_str:
+    if error_code_str in MEDIA_CORE_ERROR_MAP:
+        mapped_code = MEDIA_CORE_ERROR_MAP[error_code_str]
+    elif error_code_str:
         if error_code_str in ("UNSUPPORTED_SERVICE", "INVALID_INPUT"):
             mapped_code = ErrorCode.INVALID_URL
         elif error_code_str == "TRACK_NOT_FOUND":
@@ -72,6 +77,6 @@ def handle_lossless_response(response: httpx.Response, url: str, service: Servic
         service=service,
         message=f"Lossless Core Error ({response.status_code}): {error_msg or 'Unknown error'}",
         is_logged=True,
-        critical=False,
+        critical=mapped_code in (ErrorCode.INTERNAL_ERROR, ErrorCode.AUTH_EXPIRED),
     )
 

@@ -3,10 +3,11 @@ inline-url-received = 收到你的链接啦，我来看看……
     { $url }
 inline-download-title = 通过 Charlotte 下载
 inline-download-desc = 哇，有点大呢！点一下就能在这个聊天里直接下载。
-inline-download-msg = 我在 { $service } 找到东西啦！
+inline-download-msg = ⏳ 正在从 { $service } 下载，稍等一下…
+inline-dm-msg = 这个只能在私聊里发给你。点一下下面的按钮吧。
 
     点下面的按钮来我的聊天窗口领取文件吧：
-inline-download-btn = 📥 领取文件
+inline-download-btn = 📥 在私聊中打开
 
 inline-hint-saves-title = 我的媒体库
 inline-hint-saves-desc = 输入已收藏内容的名称（比如：猫猫、表情包……）

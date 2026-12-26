@@ -22,6 +22,9 @@ MEDIA_CORE_ERROR_MAP: dict[str, ErrorCode] = {
     "rate_limited": ErrorCode.RATE_LIMITED,
     "internal_error": ErrorCode.INTERNAL_ERROR,
     "auth_expired": ErrorCode.AUTH_EXPIRED,
+    "checkpoint_required": ErrorCode.AUTH_EXPIRED,
+    "task_size_limit": ErrorCode.LARGE_FILE,
+    "storage_full": ErrorCode.INTERNAL_ERROR,
 }
 
 
@@ -30,10 +33,15 @@ def raise_media_core_error(err_data: TaskResponse, url: str, service: Services) 
     err_code_str = err_data.get("error", "internal_error")
     code = MEDIA_CORE_ERROR_MAP.get(err_code_str, ErrorCode.INTERNAL_ERROR)
     msg = err_data.get("message") or f"Download error: {err_code_str}"
-    is_critical = err_code_str in ("internal_error", "download_failed", "rate_limited", "auth_expired")
-    is_logged = err_code_str in ("internal_error", "not_found", "media_too_large", "download_failed", "rate_limited", "auth_expired")
+    # INTERNAL_ERROR also covers codes this bot does not know yet: the admin must hear about them.
+    is_critical = code in (ErrorCode.INTERNAL_ERROR, ErrorCode.RATE_LIMITED, ErrorCode.AUTH_EXPIRED)
+    is_logged = is_critical or code in (ErrorCode.NOT_FOUND, ErrorCode.LARGE_FILE)
     if err_code_str == "auth_expired":
         msg = f"🔑 Сгорели куки/аккаунты сервиса — замените их. {msg}"
+    elif err_code_str == "checkpoint_required":
+        msg = f"🔑 Аккаунт сервиса просит подтверждение — войдите в него вручную. {msg}"
+    elif err_code_str == "storage_full":
+        msg = f"💾 На диске сервера кончилось место. {msg}"
 
     raise BotError(
         code=code,

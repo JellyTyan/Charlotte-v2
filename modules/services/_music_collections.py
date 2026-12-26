@@ -9,12 +9,16 @@ from fluentogram import TranslatorRunner
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import settings
+from core.error_handler import report_error
 from models.errors import BotError, ErrorCode
 from models.service_list import Services
 from models.settings import ChatSettingsJson, UserSettingsJson
 from tasks.task_manager import DownloadQueueFull, task_manager
 from utils import handle_lossless_response
-from utils.statistics_helper import log_download_event
+
+
+METADATA_TIMEOUT = 45.0  # the engine answers within 30 s or not at all
+MAX_INTERNAL_ERRORS = 3  # in a row: the service or the engine is down, not one track
 
 
 async def fetch_metadata(
@@ -23,9 +27,16 @@ async def fetch_metadata(
 ) -> dict:
     async with action_sender.choose_sticker(bot=message.bot, chat_id=message.chat.id):
         await db_session.commit()  # Release the DB connection before core I/O.
-        response = await http_client.post(
-            f"{settings.LOSSLESS_CORE_URL.rstrip('/')}/metadata", json={"url": url}
-        )
+        try:
+            response = await http_client.post(
+                f"{settings.LOSSLESS_CORE_URL.rstrip('/')}/metadata", json={"url": url},
+                timeout=METADATA_TIMEOUT,
+            )
+        except httpx.HTTPError as e:
+            raise BotError(
+                code=ErrorCode.INTERNAL_ERROR, url=url, service=service, is_logged=True, critical=True,
+                message=f"Music metadata request failed: {type(e).__name__}: {e}",
+            ) from e
         return handle_lossless_response(response, url, service)
 
 
@@ -49,6 +60,9 @@ async def dispatch_music(
         return
     if metadata["type"] not in ("album", "playlist"):
         raise BotError(code=ErrorCode.NOT_FOUND, message="Unknown media type", service=service)
+    if getattr(message, "inline_message_id", None):
+        from senders.inline_message import NeedsPrivateChat
+        raise NeedsPrivateChat
     if message.chat.id < 0 and chat_settings and not chat_settings.profile.allow_playlists:
         raise BotError(
             code=ErrorCode.NOT_ALLOWED,
@@ -69,11 +83,10 @@ async def dispatch_music(
         await message.answer(text, parse_mode=ParseMode.HTML)
     await message.reply(i18n.get("downloading-tracks"))
 
-    success_count, failed_count = 0, 0
+    success_count, failed_count, internal_errors = 0, 0, 0
     async with task_manager.download_scope(user_id):
         for track_meta in metadata["tracks"]:
-            if task_manager.is_cancelled(user_id):
-                await message.answer(i18n.get("playlist-stopped"))
+            if task_manager.is_cancelled(user_id):  # /cancel has already answered
                 return
             if not track_meta.get("artist") or not track_meta.get("title"):
                 failed_count += 1
@@ -81,24 +94,28 @@ async def dispatch_music(
             try:
                 await download_track(track_meta, track_meta.get("url", url))
                 success_count += 1
+                internal_errors = 0
             except BotError as e:
-                if e.code == ErrorCode.DOWNLOAD_CANCELLED or (
-                    stop_on_queue_full and isinstance(e, DownloadQueueFull)
-                ):
+                if e.code == ErrorCode.DOWNLOAD_CANCELLED:
+                    return
+                if stop_on_queue_full and isinstance(e, DownloadQueueFull):
                     await message.answer(i18n.get("playlist-stopped"))
                     return
-                warning = f"Skipping track '{track_meta.get('title')}'"
-                if service != Services.SOUNDCLOUD:
-                    warning += f": {e}"
-                logger.warning(warning)
-                await log_download_event(db_session, user_id, service, "failed_download", error_code=e.code)
+                internal_errors = internal_errors + 1 if e.code == ErrorCode.INTERNAL_ERROR else 0
+                if e.code == ErrorCode.AUTH_EXPIRED or internal_errors >= MAX_INTERNAL_ERRORS:
+                    # Every other track would fail the same way.
+                    skipped = len(metadata["tracks"]) - success_count
+                    await message.answer(i18n.get("download-stats", success=success_count, failed=skipped))
+                    raise
+                logger.warning(f"Skipping track '{track_meta.get('title')}'")
+                await report_error(e, bot=message.bot, message=message, user_id=user_id, service=service, notify=False)
                 await message.answer(i18n.get("skipped-track", title=track_meta.get("title")))
                 failed_count += 1
             except Exception as e:
                 # SoundCloud historically propagates unexpected exceptions.
                 if not skip_unexpected_errors:
                     raise
-                logger.exception(f"Unexpected error processing track '{track_meta.get('title')}': {e}")
+                await report_error(e, bot=message.bot, message=message, user_id=user_id, service=service, notify=False)
                 await message.answer(i18n.get("skipped-track", title=track_meta.get("title")))
                 failed_count += 1
 

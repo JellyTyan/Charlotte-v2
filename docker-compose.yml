@@ -1,4 +1,0 @@
-# Production remains the default. Requires Docker Compose >= 2.24.4.
-include:
-  - path: [compose.base.yml, compose.prod.yml]
-    env_file: .env

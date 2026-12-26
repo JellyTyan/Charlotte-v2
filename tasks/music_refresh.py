@@ -43,6 +43,7 @@ async def _next(before: int | None) -> tuple[int, MediaCacheDTO] | None:
         q = select(MediaCache).where(
             MediaCache.media_type == "audio", MediaCache.platform.in_(PLATFORMS),
             MediaCache.cache_key.like("%:default"), MediaCache.refreshed_at.is_(None),
+            MediaCache.cache_key.not_like("%:%:default"),  # `service:id` keys have no ISRC to ask the engine for
         )
         if before is not None:
             q = q.where(MediaCache.media_id < before)
@@ -65,11 +66,11 @@ async def refresh_one(bot: Bot, http_client: httpx.AsyncClient, row: MediaCacheD
         cover=track.get("small_cover_path"), full_cover=track.get("large_cover_path"),
     )
     try:
-        sender = MediaSender()
-        if not await sender._dump_media_to_cache_channel(bot, [item]):
+        cache = MediaSender()._cache
+        if not await cache.dump(bot, [item]):
             raise RuntimeError("dump to the cache channel failed")
         async with database_manager.async_session() as s:
-            await sender._save_to_cache([item], row.cache_key, row.platform, None, s)
+            await cache.save([item], row.cache_key, row.platform, None, s)
     finally:
         await delete_files([p for p in (item.path, item.cover, item.full_cover) if p])
 
@@ -91,7 +92,7 @@ async def music_refresh_loop(bot: Bot) -> None:
                     fails, ok, mark = 0, ok + 1, {"refreshed_at": func.now()}
                     logger.info(f"Music refresh: {row.cache_key} ({row.data.author} - {row.data.title}) updated")
                 except BotError as e:
-                    if e.code in GONE and "Task not found" not in (e.message or ""):  # not the core losing our task
+                    if e.code in GONE:
                         gone += 1
                         # skipped for good; find them with: select cache_key, data->>'refresh_error' from mediacache where data ? 'refresh_error'
                         mark = {"refreshed_at": func.now(),

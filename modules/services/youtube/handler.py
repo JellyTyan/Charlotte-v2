@@ -7,18 +7,19 @@ from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message, InlineKeyboardMarkup
-from aiogram.utils.chat_action import ChatActionSender
+from utils.chat_action import ChatActionSender
 from aiogram.filters import StateFilter
 from fluentogram import TranslatorRunner
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.error_handler import report_error
 from models.errors import BotError, ErrorCode
 from models.service_list import Services
+from senders.inline_message import NeedsPrivateChat
 from senders.media_sender import MediaSender
 from states.youtube import YouTubeStates
 from storage.db.crud import get_user
 from utils import format_duration, extract_url
-from utils.statistics_helper import log_download_event
 from storage.cache.redis_client import cache_set, cache_get
 from middlewares.button_owner import register_message_owner
 
@@ -150,7 +151,7 @@ async def trigger_download_native(
     await callback.answer(toast)
 
 
-@youtube_router.message(F.text.regexp(YOUTUBE_REGEX), StateFilter("*"))
+@youtube_router.message(F.text.regexp(YOUTUBE_REGEX, mode="search"), StateFilter("*"))
 async def youtube_handler(
     message: Message,
     state: FSMContext,
@@ -269,6 +270,38 @@ async def youtube_handler(
         )
 
     await register_message_owner(menu_msg, user_id)
+
+
+INLINE_MAX_HEIGHT = 720
+INLINE_MAX_MB = 100  # larger files are paid, and that needs a private chat
+
+
+async def youtube_inline(message, db_session: AsyncSession, http_client: httpx.AsyncClient) -> None:
+    """No menu in inline mode: the best free format up to 720p."""
+    url = extract_url(YOUTUBE_REGEX, message.text)
+    if "watch?" in url:
+        url = "https://www.youtube.com/watch?v=" + url.rsplit("v=", 1)[1]
+    await db_session.commit()  # Release the DB connection before core I/O.
+    metadata = await get_youtube_metadata(http_client, url)
+    heights = [
+        o["target_height"] for o in metadata.get("options", [])
+        if o.get("target_height", 0) <= INLINE_MAX_HEIGHT and o.get("size_mb", 0) <= INLINE_MAX_MB
+    ]
+    if not heights:
+        raise NeedsPrivateChat
+    height = max(heights)
+    cache_key = get_cache_key(url, height)
+    sender = MediaSender()
+    cached = await cache_check(db_session, cache_key)
+    if cached and await sender.restore_format(message, cached, "youtube", db_session, cache_key):
+        await sender.send(message, cached, service="youtube", db_session=db_session)
+        return
+    await db_session.commit()
+    content = await download_youtube_full(
+        http_client=http_client, url=url, target_height=height, is_audio_only=False,
+        sponsor=False, user_id=message.from_user.id,
+    )
+    await sender.send(message, content, service="youtube", db_session=db_session, cache_key=cache_key)
 
 
 async def delete_trim_prompts(bot, chat_id: int, state_data: dict) -> None:
@@ -653,7 +686,9 @@ async def process_youtube_download(
 
             cache_key = get_cache_key(url, target_height, is_audio_only, is_topich)
             cached = await cache_check(db_session, cache_key)
-            if cached:
+            for item in cached or []:
+                item.as_document = is_topich
+            if cached and await send_manager.restore_format(message, cached, "youtube", db_session, cache_key):
                 if message.bot:
                     async with _action(bot=message.bot, chat_id=message.chat.id):
                         await send_manager.send(message, cached, service="youtube", db_session=db_session, on_delivered=delivery_callback)
@@ -719,40 +754,12 @@ async def process_youtube_download(
 
             except Exception as e:
                 await db_session.rollback()
-                bot_err = e if isinstance(e, BotError) else BotError(code=ErrorCode.INTERNAL_ERROR, message=str(e), service=Services.YOUTUBE, is_logged=True)
                 if payment_charge_id:
                     await settle_failed_payment()
-                else:
-                    if bot_err.send_user_message and message.bot:
-                        from utils.error_messages import get_i18n_error_message, get_error_keyboard
-                        from middlewares.button_owner import register_message_owner
-                        msg_text = get_i18n_error_message(bot_err.code, i18n) if i18n else None
-                        if not msg_text:
-                            msg_text = i18n.get("error-internal") if i18n else "❌ An error occurred during download."
-                        try:
-                            sent = await message.answer(msg_text, reply_markup=get_error_keyboard(i18n, owner_id=user_id))
-                            if sent:
-                                await register_message_owner(sent, user_id)
-                        except Exception as msg_err:
-                            logger.error(f"Failed to send error message: {msg_err}")
-
-                await log_download_event(db_session, user_id, Services.YOUTUBE, "failed_download", error_code=bot_err.code)
-                await db_session.commit()
-
-                if bot_err.critical and message.bot:
-                    from core.config import Config
-                    cfg = Config()
-                    if cfg.ADMIN_ID:
-                        try:
-                            await message.bot.send_message(
-                                cfg.ADMIN_ID,
-                                f"Sorry, there was an error:\nService: YouTube\n{url}\n\n<pre>{bot_err.message}</pre>",
-                                parse_mode="HTML"
-                            )
-                        except Exception as admin_err:
-                            logger.error(f"Failed to notify admin: {admin_err}")
-
-                logger.error(f"YouTube download error: {bot_err.message}")
+                await report_error(
+                    e, bot=message.bot, message=message, user_id=user_id, i18n=i18n,
+                    service=Services.YOUTUBE, notify=not payment_charge_id,
+                )
             finally:
                 if http_client is None:
                     await client.aclose()
@@ -760,10 +767,13 @@ async def process_youtube_download(
             await db_session.rollback()
             await settle_failed_payment()
             raise
-        except Exception:
+        except Exception as e:
             await db_session.rollback()
-            logger.exception("Outer exception in process_youtube_download")
             await settle_failed_payment()
+            await report_error(
+                e, bot=message.bot, message=message, user_id=user_id, i18n=i18n,
+                service=Services.YOUTUBE, notify=not payment_charge_id,
+            )
 
 
 async def process_clip_download(
@@ -874,41 +884,14 @@ async def process_clip_download(
                 except Exception:
                     logger.debug("best-effort call failed", exc_info=True)
 
-                bot_err = e if isinstance(e, BotError) else BotError(code=ErrorCode.INTERNAL_ERROR, message=str(e), service=Services.YOUTUBE, is_logged=True)
-                await log_download_event(db_session, user_id, Services.YOUTUBE, 'failed_download', error_code=bot_err.code)
-
-                if bot_err.send_user_message and message.bot:
-                    from utils.error_messages import get_i18n_error_message, get_error_keyboard
-                    from middlewares.button_owner import register_message_owner
-                    msg_text = get_i18n_error_message(bot_err.code, i18n) if i18n else None
-                    if not msg_text:
-                        msg_text = i18n.get("error-internal") if i18n else "❌ An error occurred during download."
-                    try:
-                        sent = await message.answer(msg_text, reply_markup=get_error_keyboard(i18n, owner_id=user_id))
-                        if sent:
-                            await register_message_owner(sent, user_id)
-                    except Exception as msg_err:
-                        logger.error(f"Failed to send error message: {msg_err}")
-
-                await db_session.commit()
-
-                if bot_err.critical and message.bot:
-                    from core.config import Config
-                    cfg = Config()
-                    if cfg.ADMIN_ID:
-                        try:
-                            await message.bot.send_message(
-                                cfg.ADMIN_ID,
-                                f"Sorry, there was an error:\nService: YouTube (Clip)\n{url}\n\n<pre>{bot_err.message}</pre>",
-                                parse_mode="HTML"
-                            )
-                        except Exception as admin_err:
-                            logger.error(f"Failed to notify admin: {admin_err}")
-
-                logger.error(f"YouTube clip download error: {bot_err.message}")
+                await report_error(
+                    e, bot=message.bot, message=message, user_id=user_id, i18n=i18n, service=Services.YOUTUBE,
+                )
             finally:
                 if http_client is None:
                     await client.aclose()
         except Exception as outer_e:
             await db_session.rollback()
-            logger.error(f"Outer exception in process_clip_download: {outer_e}")
+            await report_error(
+                outer_e, bot=message.bot, message=message, user_id=user_id, i18n=i18n, service=Services.YOUTUBE,
+            )

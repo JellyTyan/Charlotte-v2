@@ -107,7 +107,7 @@ shared = module(package + ".shared", admin_router=router, show=show, panel_kb=NS
                 AdminStates=NS(waiting_for_user_id_info=object(), waiting_for_user_id_saves_ban=object(), waiting_for_user_id_saves_unban=object()), notify_premium_granted=notify)
 deps = {**base, package: module(package, __path__=[], background=background),
         package + ".background": background, package + ".confirmation": confirmation, package + ".shared": shared,
-        "middlewares.service_block": module("middlewares.service_block", SERVICE_PATTERNS={})}
+        "middlewares.service_block": module("middlewares.service_block", SERVICES=())}
 
 
 def load_handler(name):

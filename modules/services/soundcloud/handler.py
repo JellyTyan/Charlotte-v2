@@ -3,7 +3,7 @@ import logging
 import httpx
 from aiogram import F, Router
 from aiogram.types import Message
-from aiogram.utils.chat_action import ChatActionSender
+from utils.chat_action import ChatActionSender
 from fluentogram import TranslatorRunner
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,7 +38,7 @@ async def process_track(
     )
 
 
-@soundcloud_router.message(F.text.regexp(SOUNDCLOUD_REGEX))
+@soundcloud_router.message(F.text.regexp(SOUNDCLOUD_REGEX, mode="search"))
 async def soundcloud_handler(
     message: Message,
     config: Config,

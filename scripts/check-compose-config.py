@@ -20,19 +20,23 @@ def check(condition, message):
 
 
 def main():
-    dev = config("--env-file", ".env.dev", "-p", "charlotte-dev", "-f", "docker-compose.dev.yml")
-    prod = config("--env-file", ".env", "-p", "charlotte-prod-check", "--profile", "production")
-    check(set(dev["services"]) == {"charlotte", "redis", "postgres", "migrations", "bgutil", "media-core", "lossless-core"}, "Unexpected dev services")
-    check("egress-proxy" not in dev["networks"], "Dev references gateway network")
-    for name in ("media-core", "lossless-core"):
-        d = dev["services"][name]
-        p = prod["services"][name]
-        check(str(d["environment"]["EGRESS_GATEWAY_ENABLED"]).lower() == "false", "Dev gateway enabled")
-        check(str(p["environment"]["EGRESS_GATEWAY_ENABLED"]).lower() == "true", "Prod gateway disabled")
-        check("egress-proxy" in p["networks"], "Prod gateway network missing")
-        check(not any(k.startswith("EGRESS_GATEWAY_") and k != "EGRESS_GATEWAY_ENABLED" for k in d["environment"]), "Dev gateway credentials leaked")
-        check(not any("/run/secrets/" in v["target"] for v in d.get("volumes", [])), "Dev secret mount")
-        check(sum(v["target"].startswith("/run/secrets/") for v in p.get("volumes", [])) == 2, "Prod secret mounts missing")
+    dev = config("--env-file", ".env.dev", "-p", "charlotte-dev", "-f", "compose.yml", "-f", "compose.dev.yml")
+    prod = config("--env-file", ".env", "-p", "charlotte-prod-check", "--profile", "monitoring")
+    check(set(dev["services"]) == {"charlotte", "redis", "postgres", "migrations", "engine", "engine-queue", "storage-init", "gateway", "wg-1", "wg-2", "bgutil"}, "Unexpected dev services")
+    for model in (dev, prod):
+        services = model["services"]
+        internal = {name for name, net in model["networks"].items() if net.get("internal")}
+        for name in ("engine", "engine-queue", "bgutil"):
+            check(set(services[name]["networks"]) <= internal, f"{name} can bypass the gateway")
+        check("charlotte-net" not in services["gateway"]["networks"], "Gateway reachable from the bot's own services")
+        for name in ("charlotte", "engine", "gateway", "wg-1", "wg-2", "bgutil"):
+            check(services[name].get("read_only") and not services[name].get("ports"), f"{name} is writable or published")
+        env = services["charlotte"]["environment"]
+        check(env["MEDIA_CORE_URL"] == "http://engine:8080/media", "Bot does not use the engine")
+        check(env["LOSSLESS_CORE_URL"] == "http://engine:8080/lossless", "Bot does not use the engine for music")
+    default = config("--env-file", ".env", "-p", "charlotte-prod-check", "--profile", "none")
+    check({"telegram-bot-api", "pg_backup"} <= set(default["services"]), "Production services are optional")
+    check(not {"loki", "alloy", "grafana", "prometheus"} & set(default["services"]), "Monitoring starts by default")
     for svc in dev["services"].values():
         check(not svc.get("container_name") and not svc.get("ports"), "Dev uses fixed name or published port")
     for model in (dev, prod):
@@ -57,12 +61,6 @@ def main():
         check(svc.get("profiles"), f"{service} starts without an explicit profile")
         check(not svc.get("ports"), f"{service} publishes ports")
         check(service not in dev["services"], f"{service} in dev")
-    gateway = config("--env-file", ".env", "-p", "charlotte-prod-check", "-f", "docker-compose.gateway-metrics.yml", "--profile", "production")
-    check("charlotte-gateway-metrics" in gateway["services"]["prometheus"]["networks"], "Gateway metrics network not connected")
-    check("charlotte-net" in gateway["services"]["prometheus"]["networks"], "Charlotte metrics network lost")
-    check("egress-proxy" not in gateway["services"]["prometheus"]["networks"], "Prometheus attached to proxy network")
-    for service in ("media-core", "lossless-core"):
-        check(str(dev["services"][service]["environment"]["METRICS_ENABLED"]).lower() == "false", "Dev native metrics enabled")
     print("Resolved dev/prod Compose contract passed")
 
 

@@ -7,7 +7,7 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CallbackQu
 from sqlalchemy.ext.asyncio import AsyncSession
 from storage.db.repositories.settings import get_global_settings, toggle_global_blocked_service
 from storage.db.repositories.media import clear_all_media_cache, delete_media_cache
-from middlewares.service_block import SERVICE_PATTERNS
+from middlewares.service_block import SERVICES
 from .confirmation import create_confirmation, consume_confirmation
 from .shared import admin_router, panel_kb, show
 
@@ -52,7 +52,7 @@ async def render_blocked_services(db_session: AsyncSession) -> tuple[str, Inline
             text=f"{'🚫' if service in blocked else '✅'} {service}",
             callback_data=f"global_service_toggle_{service}",
         )]
-        for service in SERVICE_PATTERNS
+        for service in SERVICES
     ]
     rows.append([InlineKeyboardButton(text="🔙 Back", callback_data="admin_panel_bot_settings")])
     text = (
@@ -71,7 +71,7 @@ async def blocked_services_menu(callback: CallbackQuery, db_session: AsyncSessio
 @admin_router.callback_query(lambda c: c.data and c.data.startswith("global_service_toggle_"))
 async def toggle_service(callback: CallbackQuery, db_session: AsyncSession):
     service = callback.data.removeprefix("global_service_toggle_").lower()
-    if service not in SERVICE_PATTERNS:
+    if service not in SERVICES:
         await callback.answer("Unknown service", show_alert=True)
         return
 

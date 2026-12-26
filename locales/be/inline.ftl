@@ -3,10 +3,11 @@ inline-url-received = Атрымала тваю спасылку, пачынаю
     { $url }
 inline-download-title = Спампаваць праз Шарлоту
 inline-download-desc = Ого, зацяжкае! Націсні, каб спампаваць проста ў гэтым чаце.
-inline-download-msg = Знайшла сёе-тое ў { $service }!
+inline-download-msg = ⏳ Спампоўваю з { $service }, пачакай крыху…
+inline-dm-msg = Гэта магу аддаць толькі ў асабістых. Націсні кнопку ніжэй.
 
     Забяры файл — пераходзь да мяне ў чат па кнопцы ніжэй:
-inline-download-btn = 📥 Забраць файл
+inline-download-btn = 📥 Адкрыць у асабістых
 
 inline-hint-saves-title = Мой медыяпакой
 inline-hint-saves-desc = Набяры назву захаванкі (напрыклад: коцікі, мем...)

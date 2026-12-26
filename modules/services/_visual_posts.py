@@ -67,17 +67,20 @@ async def run_visual_post(
             settings = await get_chat_settings(db_session, chat_id)
             allow_nsfw = settings.profile.allow_nsfw
 
-        cached = await cache_check(db_session, target.cache_key) if target.cache_key else None
+        cached_key = target.cache_key
+        cached = await cache_check(db_session, cached_key) if cached_key else None
         if not cached and target.fallback_cache_key is not None:
-            cached = await cache_check(db_session, target.fallback_cache_key)
+            cached_key = target.fallback_cache_key
+            cached = await cache_check(db_session, cached_key)
         if cached:
             if protected:
                 ensure_nsfw_allowed(
                     any(item.is_nsfw for item in cached), sponsor, allow_nsfw,
                     target.url, service, chat_code=cached_chat_code,
                 )
-            await sender.send(message, cached, service=service_name, db_session=db_session)
-            return
+            if await sender.restore_format(message, cached, service_name, db_session, cached_key):
+                await sender.send(message, cached, service=service_name, db_session=db_session)
+                return
 
     async def deliver(batches: Iterable[PostDelivery]) -> None:
         for batch in batches:

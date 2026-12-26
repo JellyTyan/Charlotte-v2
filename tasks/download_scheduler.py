@@ -9,7 +9,7 @@ from .download_metrics import download_outcome
 
 
 class DownloadScheduler:
-    def __init__(self, *, max_active: int = 10, max_pending: int = 50, max_per_user: int = 3):
+    def __init__(self, *, max_active: int = 10, max_pending: int = 200, max_per_user: int = 10):
         if max_active < 1 or max_pending < 0 or max_per_user < 1:
             raise ValueError("Invalid download admission limits")
         self.scopes = DownloadScopes(max_active + max_pending, max_per_user)

@@ -45,6 +45,10 @@ def get_input_media(
     if item.content and item.filename:
         return types.BufferedInputFile(item.content, item.filename)
 
+    # Only the other format is known: Telegram still delivers it, in its own type.
+    if item.telegram_file_id or item.telegram_document_file_id:
+        return item.telegram_file_id or item.telegram_document_file_id
+
     raise BotError(
         code=ErrorCode.SEND_ERROR, message="Missing file source", is_logged=True
     )

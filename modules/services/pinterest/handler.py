@@ -4,7 +4,7 @@ import re
 import httpx
 from aiogram import F, Router
 from aiogram.types import Message
-from aiogram.utils.chat_action import ChatActionSender
+from utils.chat_action import ChatActionSender
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.service_list import Services
@@ -18,7 +18,7 @@ pinterest_router = Router(name="pinterest")
 PINTEREST_REGEX = r"https?://(?:(?:[\w-]+\.)?pinterest\.(?:com|[a-z]{2})(?:\.[a-z]{2})?/[\w/-]+|pin\.it/[A-Za-z0-9]+)"
 
 
-@pinterest_router.message(F.text.regexp(PINTEREST_REGEX))
+@pinterest_router.message(F.text.regexp(PINTEREST_REGEX, mode="search"))
 async def pinterest_handler(message: Message, db_session: AsyncSession, http_client: httpx.AsyncClient):
     if not message.text or not message.from_user:
         return

@@ -2,8 +2,6 @@
 import asyncio
 import datetime
 import logging
-import time
-from pathlib import Path
 
 from aiogram import Bot
 from sqlalchemy import delete
@@ -53,38 +51,6 @@ async def purge_departed_daily():
                 logger.info(f"Purged {users} users who blocked the bot and {chats} chats the bot left (>30 days)")
         except Exception as e:
             logger.error(f"Failed to purge departed users/chats: {e}")
-
-
-def _delete_old_files(temp_dir: Path, max_age: float) -> int:
-    """Blocking part of the cleanup: removes files older than max_age seconds and empty subdirs."""
-    if not temp_dir.exists():
-        return 0
-    cutoff_time = time.time() - max_age
-    deleted_count = 0
-    for file_path in temp_dir.rglob("*"):
-        try:
-            if file_path.is_file() and file_path.stat().st_mtime < cutoff_time:
-                file_path.unlink()
-                deleted_count += 1
-            elif file_path.is_dir() and not any(file_path.iterdir()):
-                file_path.rmdir()
-        except Exception:
-            logger.debug("best-effort call failed", exc_info=True)
-    return deleted_count
-
-
-async def cleanup_old_downloads():
-    """Clean old download files - runs every 6 hours"""
-    while True:
-        try:
-            await asyncio.sleep(21600)  # 6 hours
-
-            deleted_count = await asyncio.to_thread(_delete_old_files, Path("storage/temp"), 86400)  # 24 hours
-
-            if deleted_count > 0:
-                logger.info(f"Cleaned {deleted_count} old files from storage/temp (>24 hours)")
-        except Exception as e:
-            logger.error(f"Failed to clean old downloads: {e}")
 
 
 async def cleanup_url_cache():
@@ -170,7 +136,6 @@ def start_scheduled_tasks(bot: Bot) -> list[asyncio.Task]:
         asyncio.create_task(premium_compensation_loop(bot)),
         asyncio.create_task(cleanup_old_statistics()),
         asyncio.create_task(purge_departed_daily()),
-        asyncio.create_task(cleanup_old_downloads()),
         asyncio.create_task(cleanup_url_cache()),
         asyncio.create_task(music_refresh_loop(bot)),
     ]

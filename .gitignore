@@ -179,5 +179,3 @@ fleet.local.yaml
 .env.dev
 .dev/
 
-# Opt-in monitoring discovery targets generated on deployment host
-/prometheus/targets/*.local.json

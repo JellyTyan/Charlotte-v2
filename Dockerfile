@@ -19,12 +19,8 @@ FROM python:3.13-slim
 
 RUN groupadd -g 1000 charlotte && \
     useradd -m -u 1000 -g 1000 charlotte && \
-    mkdir -p /app/storage/temp /app/storage/cookies /app/logs && \
+    mkdir -p /app/storage/temp /app/logs && \
     chown -R charlotte:charlotte /app
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /usr/local/lib/python3.13/site-packages /usr/local/lib/python3.13/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin

@@ -116,6 +116,7 @@ error-download-canceled = Tudo bem, parei o download.
 error-generic = Ops, alguma coisa deu errado, desculpa.
 error-not-supported = Ainda não sei baixar por esse link, desculpa. Será que é o link de uma página, e não do arquivo?
 error-rate-limited = O serviço me pediu para esperar um pouco. Tenta daqui a um minutinho?
+error-queue-full = Já tenho links demais na fila. Você me manda este de novo um pouco mais tarde?
 error-preview-only = Só consegui baixar a prévia de 30 segundos, não a música inteira, desculpa.
 
 download-cancel = Cancelando! Já parei.
