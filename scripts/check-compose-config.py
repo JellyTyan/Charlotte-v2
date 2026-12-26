@@ -29,11 +29,12 @@ def main():
         for name in ("engine", "engine-queue", "bgutil"):
             check(set(services[name]["networks"]) <= internal, f"{name} can bypass the gateway")
         check("charlotte-net" not in services["gateway"]["networks"], "Gateway reachable from the bot's own services")
-        for name in ("charlotte", "engine", "gateway", "wg-1", "wg-2", "bgutil"):
+        for name in ("charlotte", "engine", "gateway", "wg-1", "wg-2", "bgutil", *({"wg-3"} & set(services))):
             check(services[name].get("read_only") and not services[name].get("ports"), f"{name} is writable or published")
         env = services["charlotte"]["environment"]
         check(env["MEDIA_CORE_URL"] == "http://engine:8080/media", "Bot does not use the engine")
         check(env["LOSSLESS_CORE_URL"] == "http://engine:8080/lossless", "Bot does not use the engine for music")
+    check("wg-3" in prod["services"], "Third tunnel is missing")
     default = config("--env-file", ".env", "-p", "charlotte-prod-check", "--profile", "none")
     check({"telegram-bot-api", "pg_backup"} <= set(default["services"]), "Production services are optional")
     check(not {"loki", "alloy", "grafana", "prometheus"} & set(default["services"]), "Monitoring starts by default")

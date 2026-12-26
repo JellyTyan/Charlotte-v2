@@ -1,7 +1,7 @@
 # Развёртка
 
 `compose.yml` поднимает всё: бота, движок (`engine`), его очередь
-(`engine-queue`), шлюз (`gateway`), два туннеля (`wg-1`, `wg-2`), `bgutil`, базу
+(`engine-queue`), шлюз (`gateway`), три туннеля (`wg-1`, `wg-2`, `wg-3`), `bgutil`, базу
 с бэкапом и локальный Telegram API. `compose.dev.yml` — отличия для тестового бота. Бот собирается
 на месте из git, движок и Egress скачиваются готовыми образами. Старых `media-core`, `lossless-core` и отдельного
 `egress-gateway` больше нет.
@@ -13,7 +13,7 @@
 | Токены бота, база, Apple Music, Pixiv | `.env` | ничего |
 | Cookies YouTube, Instagram, Reddit | `storage/cookies/<сервис>/` | ничего; сгоревшие заменить |
 | База и кэш бота | тома `postgres-data`, `redis-data` | ничего, имена прежние |
-| Туннели | `secrets/wireguard-1.conf`, `-2.conf` | один раз `scripts/setup-engine.sh` |
+| Туннели | `secrets/wireguard-1.conf`, `-2.conf`, `-3.conf` | один раз `scripts/setup-engine.sh` |
 | Cookies TikTok и Douyin | `storage/cookies/` | движок их не использует |
 | Сессия X (`AUTH_TOKEN`, `CSRF_TOKEN`) | `.env` | сейчас не используется, X работает как гость |
 
@@ -41,7 +41,7 @@ scripts/setup-engine.sh ~/Downloads/tun-baed-2.conf ~/Downloads/route64-tunnel-5
 1. Опубликовать `charlotte-engine` и `charlotte-egress`: CI выложит образы.
 2. На сервере войти в реестр: `docker login ghcr.io`.
 3. Остановить туннели на Mac. Один ключ WireGuard нельзя держать на двух машинах.
-4. Скопировать два файла туннелей на сервер и запустить `scripts/setup-engine.sh`.
+4. Скопировать три файла туннелей на сервер и запустить `scripts/setup-engine.sh` с ними. Первым указать самый надёжный: с него начинаются загрузки.
 5. Очистить `storage/temp` от файлов старых сервисов: новые версии их не трогают.
 6. Запустить `scripts/deploy.sh`. Контейнеры старых сервисов он удалит сам, тома и
    `storage` не тронет.

@@ -36,7 +36,7 @@ jobs:
           cp .env.example .env
           cp .env.dev.example .env.dev
           mkdir -p secrets
-          touch secrets/{gateway_token,wireguard-1.conf,wireguard-2.conf}
+          touch secrets/{gateway_token,wireguard-1.conf,wireguard-2.conf,wireguard-3.conf}
           mkdir -p ../charlotte-monitoring-secrets
           printf '123:fake\n' > ../charlotte-monitoring-secrets/alert-bot-token
           printf '12345678\n' > ../charlotte-monitoring-secrets/alert-chat-id

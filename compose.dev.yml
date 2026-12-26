@@ -61,6 +61,11 @@ services:
   wg-2:
     volumes: !override ["wg-2:/etc/wireproxy:ro"]
     secrets: !reset []
+  # Local tests have two tunnels at most.
+  wg-3:
+    profiles: [production-only]
+  gateway:
+    depends_on: !override [wg-1, wg-2]
 volumes:
   wg-1:
     name: charlotte-dev-wg-1

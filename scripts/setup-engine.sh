@@ -1,9 +1,10 @@
 #!/bin/sh
 # One-time preparation of the engine's secrets.
-# Usage: scripts/setup-engine.sh tunnel-1.conf tunnel-2.conf
+# Usage: scripts/setup-engine.sh tunnel-1.conf tunnel-2.conf tunnel-3.conf
+# The first tunnel is tried first. Local tests need only two.
 # Never run one WireGuard key on two machines at the same time.
 set -eu
-[ $# = 2 ] || { echo "usage: $0 tunnel-1.conf tunnel-2.conf" >&2; exit 2; }
+[ $# = 3 ] || { [ $# = 2 ] && [ "$(uname)" = Darwin ]; } || { echo "usage: $0 tunnel-1.conf tunnel-2.conf tunnel-3.conf" >&2; exit 2; }
 cd "$(dirname "$0")/.."
 mkdir -p secrets
 chmod 700 secrets
@@ -23,7 +24,7 @@ for src in "$@"; do
     n=$((n + 1))
 done
 # Containers run as other users; the directory itself stays private.
-chmod 444 secrets/gateway_token secrets/wireguard-1.conf secrets/wireguard-2.conf
+chmod 444 secrets/gateway_token secrets/wireguard-*.conf
 if [ "$(uname)" = Darwin ]; then # Wireproxy's sandbox cannot read macOS bind mounts, see compose.dev.yml
     for n in 1 2; do
         docker volume create "charlotte-dev-wg-$n" >/dev/null

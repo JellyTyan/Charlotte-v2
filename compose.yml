@@ -135,7 +135,7 @@ services:
       retries: 12
   gateway:
     image: ${EGRESS_IMAGE:-ghcr.io/jellytyan/charlotte-egress:latest}
-    depends_on: [wg-1, wg-2]
+    depends_on: [wg-1, wg-2, wg-3]
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
@@ -171,6 +171,11 @@ services:
     <<: *tunnel
     secrets:
     - source: wireguard_2
+      target: wireguard_config
+  wg-3:
+    <<: *tunnel
+    secrets:
+    - source: wireguard_3
       target: wireguard_config
   bgutil:
     image: ${BGUTIL_IMAGE:-ghcr.io/jellytyan/charlotte-engine-bgutil:latest}
@@ -426,6 +431,8 @@ secrets:
     file: ./secrets/wireguard-1.conf
   wireguard_2:
     file: ./secrets/wireguard-2.conf
+  wireguard_3:
+    file: ./secrets/wireguard-3.conf
   pg_metrics_password:
     file: ${PG_METRICS_PASSWORD_FILE:-../charlotte-monitoring-secrets/pg-metrics-password}
   alert_bot_token:

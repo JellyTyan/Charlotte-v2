@@ -5,7 +5,7 @@
 # (media-core, lossless-core); volumes and ./storage are never removed.
 set -eu
 cd "$(dirname "$0")/.."
-for f in .env secrets/gateway_token secrets/wireguard-1.conf secrets/wireguard-2.conf; do
+for f in .env secrets/gateway_token secrets/wireguard-1.conf secrets/wireguard-2.conf secrets/wireguard-3.conf; do
     [ -s "$f" ] || { echo "missing $f, see docs/deploy.md" >&2; exit 1; }
 done
 git pull --ff-only

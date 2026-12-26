@@ -48,6 +48,20 @@
         "failure_threshold": 3,
         "recovery_threshold": 1
       }
+    },
+    {
+      "id": "wg-3",
+      "type": "socks5",
+      "family": "ipv6",
+      "endpoint": "wg-3:1080",
+      "probe": {
+        "host": "example.com",
+        "port": 443,
+        "interval": "15s",
+        "timeout": "5s",
+        "failure_threshold": 3,
+        "recovery_threshold": 1
+      }
     }
   ]
 }
