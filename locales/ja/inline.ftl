@@ -3,10 +3,11 @@ inline-url-received = リンク受け取ったよ。さっそく調べてみる�
     { $url }
 inline-download-title = シャルロットでダウンロード
 inline-download-desc = わっ、ちょっと大きいね。タップしてこのチャットでダウンロードしてね。
-inline-download-msg = { $service } で見つけたよ！
+inline-download-msg = ⏳ { $service } からダウンロード中だよ。ちょっと待ってね…
+inline-dm-msg = これは個人チャットでしか送れないの。下のボタンを押してね。
     
     下のボタンから私とのチャットを開いて、ファイルを受け取ってね：
-inline-download-btn = 📥 ファイルを受け取る
+inline-download-btn = 📥 個人チャットで開く
 
 inline-hint-saves-title = マイライブラリ
 inline-hint-saves-desc = 保存したメディアの名前を入力してね（例：ねこ、ミーム…）

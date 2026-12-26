@@ -1,5 +1,10 @@
 # Stage 3 — extended observability
 
+> The parts about media-core, lossless-core and the separate gateway are obsolete:
+> Prometheus now scrapes `engine` and `gateway` directly. See `deploy.md`.
+> `monitoring-target.sh`, `pin-running-images.py` and the `production` profile are
+> gone too: set `COMPOSE_PROFILES` in `.env`, exporters are found automatically.
+
 These changes are opt-in except for the Prometheus config, new dashboard provisioning, native metrics env defaults and the Alloy patch release. No database migrations or Python dependency changes. Dev remains gateway- and monitoring-free. Do not change the existing production project name or volume names.
 
 ## Deploy base configuration

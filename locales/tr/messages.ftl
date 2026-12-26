@@ -116,6 +116,7 @@ error-download-canceled = Tamam, indirmeyi durdurdum.
 error-generic = Aa, bir şeyler ters gitti, kusura bakma.
 error-not-supported = Bu bağlantıdan henüz indirme yapamıyorum, kusura bakma. Dosyanın kendisi yerine bir sayfanın bağlantısı olabilir mi?
 error-rate-limited = Servis biraz beklememi istedi. Bir dakika sonra tekrar dener misin?
+error-queue-full = Sırada zaten çok fazla bağlantı var. Bunu biraz sonra tekrar gönderir misin?
 error-preview-only = Şarkının tamamını değil, sadece 30 saniyelik önizlemesini indirebildim, kusura bakma.
 
 download-cancel = İptal ettim! İndirmeyi durdurdum bile.

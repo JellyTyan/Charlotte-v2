@@ -3,7 +3,7 @@ from collections.abc import Iterator
 import httpx
 from aiogram import F, Router
 from aiogram.types import Message
-from aiogram.utils.chat_action import ChatActionSender
+from utils.chat_action import ChatActionSender
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.service_list import Services
@@ -18,7 +18,7 @@ reddit_router = Router(name="reddit")
 REDDIT_REGEX = r"https?:\/\/(?:(?:www\.|old\.|new\.|m\.)?reddit\.com\/(?:r\/[A-Za-z0-9_]+\/)?(?:comments\/[A-Za-z0-9]+(?:\/[^\/\s?]+)?|s\/[A-Za-z0-9]+|gallery\/[A-Za-z0-9]+)(?:\/)?|(?:v\.)?redd\.it\/[A-Za-z0-9]+)"
 
 
-@reddit_router.message(F.text.regexp(REDDIT_REGEX))
+@reddit_router.message(F.text.regexp(REDDIT_REGEX, mode="search"))
 async def reddit_handler(
     message: Message,
     db_session: AsyncSession,

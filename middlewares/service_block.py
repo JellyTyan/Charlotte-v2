@@ -1,5 +1,4 @@
 import logging
-import re
 from aiogram import BaseMiddleware
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import TelegramObject, Message
@@ -13,27 +12,11 @@ from utils.progress import current_context
 
 logger = logging.getLogger(__name__)
 
-SERVICE_PATTERNS = {
-    "applemusic": r"https?://music\.apple\.com/",
-    "douyin": r"https?://(?:(?:www\.|v\.)?douyin\.com|(?:www\.)?iesdouyin\.com)/",
-    "deezer": r"https?:\/\/(?:www\.|link\.)?deezer\.com/",
-    "instagram": r"https?://(?:www\.)?instagram\.com/",
-    "pinterest": r"https?://(?:www\.)?pinterest\.com/",
-    "pixiv": r"https?://(?:www\.)?pixiv\.net/",
-    "reddit": r"https?://(?:www\.)?reddit\.com/",
-    "soundcloud": r"https?://(?:www\.)?soundcloud\.com/",
-    "spotify": r"https?://open\.spotify\.com/",
-    "tiktok": r"https?://(?:www\.)?(?:vm\.)?tiktok\.com/",
-    "twitter": r"https?://(?:www\.)?(?:twitter\.com|x\.com)/",
-    "youtube": r"https?://(?:www\.)?(?:m\.)?(?:youtu\.be/|youtube\.com/(?:shorts/|watch\?v=))",
-    "ytmusic": r"https?://music\.youtube\.com/",
-}
-
-def detect_service(text: str) -> str | None:
-    for service, pattern in SERVICE_PATTERNS.items():
-        if re.search(pattern, text, re.IGNORECASE):
-            return service
-    return None
+# Names of the service routers (modules/services/*/handler.py), in the order of the admin menu.
+SERVICES = (
+    "applemusic", "douyin", "deezer", "instagram", "pinterest", "pixiv", "reddit",
+    "soundcloud", "spotify", "tiktok", "twitter", "youtube", "ytmusic",
+)
 
 async def bot_can_post(event: Message, session: AsyncSession) -> bool:
     """False if the bot is muted in this group: downloading would only end in a pile of failed sends.
@@ -63,7 +46,9 @@ class ServiceBlockMiddleware(BaseMiddleware):
         if not isinstance(event, Message) or not event.text:
             return await handler(event, data)
 
-        service = detect_service(event.text)
+        # The router that matched the link knows the service: no second list of domains to keep in step.
+        router = data.get("event_router")
+        service = router.name if router and router.name in SERVICES and "://" in event.text else None
         settings = None
         session = data.get("db_session")
         if service and session:

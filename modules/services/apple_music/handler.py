@@ -4,7 +4,7 @@ import logging
 import httpx
 from aiogram import F, Router
 from aiogram.types import Message
-from aiogram.utils.chat_action import ChatActionSender
+from utils.chat_action import ChatActionSender
 from fluentogram import TranslatorRunner
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,7 +40,7 @@ async def process_track(
     )
 
 
-@apple_router.message(F.text.regexp(APPLE_REGEX))
+@apple_router.message(F.text.regexp(APPLE_REGEX, mode="search"))
 async def apple_handler(
     message: Message,
     config: Config,

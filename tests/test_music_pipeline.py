@@ -48,13 +48,13 @@ manager = NS(run_media_download=AsyncMock(), run_download=AsyncMock(side_effect=
              download_scope=Mock(side_effect=scope), is_cancelled=Mock(return_value=False))
 cache = AsyncMock()
 sender = NS(send=AsyncMock())
-statistics = AsyncMock()
+report = AsyncMock()
 user_settings = AsyncMock()
 chat_settings = AsyncMock()
 resolve = AsyncMock()
 settings = NS(LOSSLESS_CORE_URL='http://lossless-custom/')
 dependencies = {
-    'aiogram': module('aiogram', F=NS(text=NS(regexp=lambda expr: expr)), Router=Router),
+    'aiogram': module('aiogram', F=NS(text=NS(regexp=lambda expr, **kw: expr)), Router=Router),
     'aiogram.enums': module('aiogram.enums', ParseMode=NS(HTML='HTML')),
     'aiogram.types': module('aiogram.types', Message=object),
     'aiogram.utils.chat_action': module('aiogram.utils.chat_action', ChatActionSender=Action),
@@ -69,7 +69,7 @@ dependencies = {
                                  DownloadQueueFull=manager_module.DownloadQueueFull),
     'utils': module('utils', handle_lossless_response=lambda response, url, service: response,
                     extract_url=lambda regex, text: re.search(regex, text)[0] if re.search(regex, text) else None),
-    'utils.statistics_helper': module('utils.statistics_helper', log_download_event=statistics),
+    'core.error_handler': module('core.error_handler', report_error=report),
 }
 tracks = load('stage44_tracks', 'modules/services/_music_tracks.py', dependencies)
 collections = load('stage44_collections', 'modules/services/_music_collections.py', dependencies)
@@ -93,7 +93,7 @@ def album(*items):
 
 class MusicTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        for mock in (cache, sender.send, statistics, manager.run_media_download, manager.run_download,
+        for mock in (cache, sender.send, report, manager.run_media_download, manager.run_download,
                      manager.download_scope, manager.is_cancelled, user_settings, chat_settings, resolve):
             mock.reset_mock(side_effect=True, return_value=True)
         manager.run_download.side_effect = legacy_run
@@ -199,43 +199,9 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
         self.http.post.assert_not_awaited()
         manager.run_download.assert_not_awaited()
 
-    async def test_deezer_real_manager_redis_result_and_metrics(self):
-        tm = manager_module.TaskManager()
-        core = task_modules['core_client']
-        backend = 'http://lossless'
-        redis = NS(get=AsyncMock(return_value=json.dumps({'status': 'completed', 'data': RESULT})))
-        dependencies = {'storage.cache.redis_client': module('storage.cache.redis_client',
-                        media_redis_client=redis, redis_client=None)}
-        calls = []
-
-        def respond(request):
-            calls.append((str(request.url), json.loads(request.content)))
-            return httpx.Response(202, json={'task_id': 'deezer-job'})
-
-        key = ('charlotte_core_operation_duration_seconds',
-               (('backend', 'lossless'), ('outcome', 'success'), ('service', 'Deezer')))
-        before = metrics.histograms.get(key, ([0], 0))[0][-1]
-        progress = Mock(close=AsyncMock())
-        with patched_modules(dependencies), patch.object(tracks, 'task_manager', tm), \
-             patch.object(settings, 'LOSSLESS_CORE_URL', backend), \
-             patch.object(core.StatusMessage, 'from_context', return_value=progress):
-            async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-                self.http = client
-                self.assertTrue(await self.track('deezer'))
-        self.assertEqual(calls, [(backend + '/enqueue', {'isrc': 'ISRC', 'search_query': 'Artist - Track',
-                         'lossless': False, 'user_id': 1, 'url': 'url'})])
-        redis.get.assert_awaited_once_with('lossless:result:deezer-job')
-        progress.close.assert_awaited_once()
-        self.assertEqual(metrics.histograms[key][0][-1], before + 1)
-        self.assertEqual(sender.send.await_args.kwargs['cache_key'], 'ISRC:default')
-        self.assertEqual(tm.metrics_snapshot()['active'], 0)
-        self.assertEqual(tm.metrics_snapshot()['admitted'], 0)
-
     async def test_deezer_real_manager_http_status_fallback(self):
         tm = manager_module.TaskManager()
         core = task_modules['core_client']
-        dependencies = {'storage.cache.redis_client': module('storage.cache.redis_client',
-                        media_redis_client=None, redis_client=None)}
         calls = []
 
         def respond(request):
@@ -245,7 +211,7 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(200, json={'status': 'done', 'data': RESULT})
 
         progress = Mock(update=AsyncMock(), close=AsyncMock())
-        with patched_modules(dependencies), patch.object(tracks, 'task_manager', tm), \
+        with patch.object(tracks, 'task_manager', tm), \
              patch.object(settings, 'LOSSLESS_CORE_URL', 'http://lossless'), \
              patch.object(core.StatusMessage, 'from_context', return_value=progress):
             async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
@@ -262,9 +228,6 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
         core = task_modules['core_client']
         started, release = asyncio.Event(), asyncio.Event()
         calls = []
-        redis = NS(get=AsyncMock(return_value=None))
-        dependencies = {'storage.cache.redis_client': module('storage.cache.redis_client',
-                        media_redis_client=redis, redis_client=None)}
 
         async def respond(request):
             calls.append((request.method, request.url.path))
@@ -275,7 +238,7 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(200)
 
         progress = Mock(close=AsyncMock())
-        with patched_modules(dependencies), patch.object(tracks, 'task_manager', tm), \
+        with patch.object(tracks, 'task_manager', tm), \
              patch.object(settings, 'LOSSLESS_CORE_URL', 'http://lossless'), \
              patch.object(core.StatusMessage, 'from_context', return_value=progress):
             async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
@@ -318,7 +281,8 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
         await self.dispatch(album({**TRACK, 'url': 'track-url'}, {'title': 'missing artist'}, TRACK, TRACK), callback)
         self.assertEqual([x.args[1] for x in callback.await_args_list], ['track-url', 'collection-url', 'collection-url'])
         self.assertIn('Collection by Artist', self.message.answer.await_args_list[0].args[0])
-        statistics.assert_awaited_once_with(self.db, 1, Services.SPOTIFY, 'failed_download', error_code=ErrorCode.INTERNAL_ERROR)
+        self.assertEqual([type(c.args[0]) for c in report.await_args_list], [BotError, RuntimeError])
+        self.assertTrue(all(c.kwargs['notify'] is False for c in report.await_args_list))
         self.assertEqual(self.message.answer.await_args.args[0], "download-stats{'success': 1, 'failed': 3}")
         manager.download_scope.assert_called_once_with(1)
 
@@ -327,21 +291,43 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
         callback = AsyncMock(return_value=True)
         await self.dispatch(album(TRACK, TRACK), callback)
         callback.assert_awaited_once()
-        self.message.answer.assert_awaited_once_with('playlist-stopped')
+        self.message.answer.assert_not_awaited()  # /cancel has already answered
 
     async def test_playlist_queue_full_policies(self):
         error = manager_module.DownloadQueueFull(ErrorCode.RATE_LIMITED)
         for stop in (True, False):
-            self.message.answer.reset_mock(); statistics.reset_mock()
+            self.message.answer.reset_mock(); report.reset_mock()
             callback = AsyncMock(side_effect=[error, True])
             await self.dispatch(album(TRACK, TRACK), callback, stop_on_queue_full=stop)
             if stop:
                 callback.assert_awaited_once()
                 self.message.answer.assert_awaited_once_with('playlist-stopped')
-                statistics.assert_not_awaited()
+                report.assert_not_awaited()
             else:
                 self.assertEqual(callback.await_count, 2)
                 self.assertEqual(self.message.answer.await_args.args[0], "download-stats{'success': 1, 'failed': 1}")
+
+    async def test_playlist_stops_when_every_track_would_fail(self):
+        for code, attempts in ((ErrorCode.AUTH_EXPIRED, 2), (ErrorCode.INTERNAL_ERROR, 4)):
+            self.message.answer.reset_mock()
+            callback = AsyncMock(side_effect=[True] + [BotError(code)] * 29)
+            with self.assertRaises(BotError):
+                await self.dispatch(album(*[TRACK] * 30), callback)
+            self.assertEqual(callback.await_count, attempts)
+            self.assertEqual(self.message.answer.await_args.args[0], "download-stats{'success': 1, 'failed': 29}")
+
+    async def test_dead_lossless_account_is_reported_but_track_is_sent(self):
+        manager.run_media_download.side_effect = [BotError(ErrorCode.AUTH_EXPIRED), RESULT]
+        await self.track('spotify', True)
+        report.assert_awaited_once()
+        self.assertFalse(report.await_args.kwargs['notify'])
+        sender.send.assert_awaited_once()
+
+    async def test_metadata_failure_is_a_known_error(self):
+        self.http.post.side_effect = httpx.ConnectError('refused')
+        with self.assertRaises(BotError) as ctx:
+            await collections.fetch_metadata(self.message, self.db, self.http, 'url', Services.SPOTIFY, Action)
+        self.assertEqual((ctx.exception.code, ctx.exception.critical), (ErrorCode.INTERNAL_ERROR, True))
 
     async def test_soundcloud_unexpected_error_and_external_cancel_propagate(self):
         for error in (RuntimeError('unexpected'), asyncio.CancelledError()):
@@ -379,6 +365,7 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
                 self.http.post.reset_mock(); self.db.commit.reset_mock()
                 with patch.object(handlers[name], 'process_track', new_callable=AsyncMock) as callback:
                     await getattr(handlers[name], handler)(self.message, None, self.i18n, self.db, self.http)
-                self.http.post.assert_awaited_once_with('http://lossless-custom/metadata', json={'url': expected})
+                self.http.post.assert_awaited_once_with('http://lossless-custom/metadata', json={'url': expected},
+                                                       timeout=collections.METADATA_TIMEOUT)
                 self.assertEqual(callback.await_args.args[-2:], (expected, 1))
                 self.assertEqual(self.db.commit.await_count, 1 if name == 'soundcloud' else 2)

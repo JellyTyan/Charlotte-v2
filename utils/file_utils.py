@@ -1,5 +1,6 @@
 import logging
 import aiofiles.os as aios
+from utils.engine_files import release
 from utils.media_paths import checked_media_path
 
 logger = logging.getLogger(__name__)
@@ -29,4 +30,5 @@ async def delete_files(files=None):
         except Exception as e:
             logger.error(f"Error deleting file {filename}: {e}")
 
+    await release(files)
     return deleted_files

@@ -1,9 +1,0 @@
-# Opt-in: use the same production project name and attach ONLY Prometheus.
-services:
-  prometheus:
-    networks:
-      - charlotte-gateway-metrics
-networks:
-  charlotte-gateway-metrics:
-    external: true
-    name: charlotte-gateway-metrics

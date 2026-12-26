@@ -1,28 +1,37 @@
+import hashlib
 import logging
+import re
 import traceback
 
 from aiogram import Bot, Dispatcher
-from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramNetworkError
 from aiogram.types import Chat, ErrorEvent, Message, User
 from fluentogram import TranslatorRunner
 
 from core.alert_manager import send_admin_alert
 from models.errors import BotError, ErrorCode
+from models.service_list import Services
 from storage.db import database_manager
 from storage.db.crud import get_chat_settings, get_user_settings
 
 logger = logging.getLogger(__name__)
 
-_IGNORABLE_TG_ERRORS = {
-    "TOPIC_CLOSED",
-    "TOPIC_DELETED",
-    "MESSAGE_NOT_MODIFIED",
-    "MESSAGE_TO_DELETE_NOT_FOUND",
-    "MESSAGE_TO_EDIT_NOT_FOUND",
-}
+# Telegram's own wording. None of these is a fault of the bot, and nobody can act on them.
+_IGNORABLE_TG_ERRORS = (
+    "topic_closed",
+    "topic_deleted",
+    "chat_write_forbidden",
+    "message is not modified",
+    "message to delete not found",
+    "message to edit not found",
+    "message to be replied not found",
+    "not enough rights to send text messages",
+    "query is too old",
+)
 
 
 _EXPECTED_CODES = {
+    ErrorCode.QUEUE_FULL,
     ErrorCode.NOT_FOUND,
     ErrorCode.AGE_RESTRICTED,
     ErrorCode.PRIVATE_CONTENT,
@@ -35,8 +44,11 @@ _EXPECTED_CODES = {
 }
 
 
-def _is_ignorable_tg_error(exception: TelegramBadRequest) -> bool:
-    return any(code in str(exception) for code in _IGNORABLE_TG_ERRORS)
+def _is_ignorable_tg_error(exception: Exception) -> bool:
+    if isinstance(exception, TelegramForbiddenError):  # blocked by the user, kicked from the group
+        return True
+    text = str(exception).lower()
+    return isinstance(exception, TelegramBadRequest) and any(part in text for part in _IGNORABLE_TG_ERRORS)
 
 
 def _extract_message(update) -> Message | None:
@@ -71,81 +83,123 @@ async def _resolve_language(chat: Chat | None, user: User | None) -> str:
         return "en"
 
 
-async def _handle_bot_error(
-    exception: BotError,
-    message: Message,
-    user: User | None,
-    chat: Chat | None,
-    i18n: TranslatorRunner,
+async def report_error(
+    exception: Exception,
+    *,
     bot: Bot,
+    message: Message,
+    user_id: int | None,
+    i18n: TranslatorRunner | None = None,
+    service: Services | None = None,
+    notify: bool = True,
 ) -> None:
-    if exception.service:
-        await _log_download_failure(exception, user, chat)
+    """The only place that decides what a failure means for the user, the admin, logs and statistics.
 
-    if exception.send_user_message:
-        await _notify_user(message, exception, i18n, user=user)
+    Background downloads and playlists call it directly: their exceptions never reach aiogram.
+    `service` is used when the exception does not name one. Never raises.
+    """
+    where = f"user={user_id} chat={message.chat.id}"
+    if _is_ignorable_tg_error(exception):
+        logger.info(f"Ignoring non-actionable Telegram error: {exception} {where}")
+        return
 
-    if exception.critical:
-        service_name = exception.service.value if exception.service else "Unknown"
-        err_code_val = exception.code.value if hasattr(exception.code, "value") else str(exception.code)
-        alert_key = f"boterror_{service_name}_{err_code_val}"
+    is_bot_error = isinstance(exception, BotError)
+    code = exception.code if is_bot_error else ErrorCode.INTERNAL_ERROR
+    service = (exception.service if is_bot_error else None) or service
+    service_name = service.value if service else None
+    if is_bot_error:
+        # one line per BotError; expected user-facing outcomes are not errors
+        level = logging.WARNING if code in _EXPECTED_CODES else logging.ERROR
+        logger.log(level, f"BotError {code.value} service={service_name} {where} url={exception.url} msg={exception.message}")
+    else:
+        logger.error(f"Unhandled error: {type(exception).__name__}: {exception} {where}", exc_info=exception)
+
+    # The user comes first: statistics and alerts need the database, Redis and more Telegram calls.
+    # /cancel has already answered, a second message would only repeat it.
+    if notify and code != ErrorCode.DOWNLOAD_CANCELLED and (not is_bot_error or exception.send_user_message):
+        try:
+            await _notify_user(message, exception, i18n, user_id)
+        except Exception as e:
+            logger.warning(f"Failed to notify user: {e}")
+
+    if service and user_id:
+        try:
+            await _log_download_failure(service, code, user_id)
+        except Exception as e:
+            logger.error(f"Failed to log download failure: {e}")
+
+    context = {
+        "Service": service_name,
+        "URL": exception.url if is_bot_error else None,
+        "Error Code": code.value if is_bot_error else None,
+        "User ID": user_id,
+        "Chat ID": message.chat.id,
+    }
+    if is_bot_error and exception.critical:
+        text = exception.message or f"Code {code.value}"
+        # Different causes share a code; task ids and numbers must not make every alert unique.
+        cause = re.sub(r"\S*\d\S*", "", text)
         await send_admin_alert(
-            bot=bot,
-            title=f"Service Alert: {service_name}",
-            message=exception.message or f"Code {err_code_val}",
-            context={
-                "Service": service_name,
-                "URL": exception.url,
-                "Error Code": err_code_val,
-                "User": str(user.id) if user else None,
-            },
-            alert_key=alert_key,
-            cooldown_seconds=300,
+            bot=bot, title=f"Service Alert: {service_name or 'Unknown'}", message=text, context=context,
+            alert_key=f"boterror_{service_name}_{code.value}_{_short_hash(cause)}",
+        )
+    elif not is_bot_error and not isinstance(exception, TelegramNetworkError):
+        await send_admin_alert(
+            bot=bot, title=f"Unhandled Exception: {type(exception).__name__}", message=str(exception),
+            context=context, traceback_str="".join(traceback.format_exception(exception)),
+            alert_key=_exception_key(exception),
         )
 
 
-async def _log_download_failure(exception: BotError, user: User | None, chat: Chat | None) -> None:
-    user_id = user.id if user else (chat.id if chat else None)
-    if not user_id:
-        return
+def _short_hash(text: str) -> str:
+    return hashlib.md5(text.encode(), usedforsecurity=False).hexdigest()[:12]
+
+
+def _exception_key(exception: Exception) -> str:
+    frames = traceback.extract_tb(exception.__traceback__)
+    place = f"{frames[-1].filename}:{frames[-1].lineno}" if frames else ""
+    return f"unhandled_{type(exception).__name__}_{_short_hash(place)}"
+
+
+async def _log_download_failure(service: Services, code: ErrorCode, user_id: int) -> None:
     from utils.statistics_helper import log_download_event
     async with database_manager.async_session() as session:
         await log_download_event(
-            session, user_id=user_id, service=exception.service,
-            status="failed_download", error_code=exception.code,
+            session, user_id=user_id, service=service, status="failed_download", error_code=code,
         )
         await session.commit()
 
 
 async def _notify_user(
     message: Message,
-    exception: BotError,
-    i18n: TranslatorRunner,
-    user: User | None = None,
+    exception: Exception,
+    i18n: TranslatorRunner | None,
+    owner_id: int | None,
 ) -> None:
     from middlewares.button_owner import register_message_owner
     from utils.ephemeral import send_smart_message
     from utils.error_messages import get_error_keyboard, get_i18n_error_message
-    error_message = get_i18n_error_message(exception.code, i18n)
-    if not error_message:
-        logger.warning(f"No error message defined for code: {exception.code}")
+    if not i18n:
+        text = "❌ An error occurred. Please try again later."
+    elif isinstance(exception, BotError):
+        text = get_i18n_error_message(exception.code, i18n)
+    else:
+        text = i18n.error.generic()
+    sent = await send_smart_message(
+        message, text, for_user_id=owner_id, reply_markup=get_error_keyboard(i18n, owner_id=owner_id),
+    )
+    if not sent:
         return
-    try:
-        owner_id = user.id if user else (message.from_user.id if message.from_user else None)
-        reply_markup = get_error_keyboard(i18n, owner_id=owner_id)
-        sent = await send_smart_message(message, error_message, for_user_id=owner_id, reply_markup=reply_markup)
-        if owner_id and sent and getattr(sent, "ephemeral_message_id", None) is None:
-            await register_message_owner(sent, owner_id)
-        if sent and hasattr(sent, "message_id"):
-            from utils.message_context import save_message_context
-            await save_message_context(sent.chat.id, sent.message_id, {
-                "url": exception.url,
-                "service": exception.service.value if exception.service else None,
-                "error_code": exception.code.value if hasattr(exception.code, "value") else str(exception.code),
-                "error_message": exception.message,
-            })
-    except TelegramAPIError as e:
-        logger.warning(f"Failed to notify user: {e}")
+    if owner_id and getattr(sent, "ephemeral_message_id", None) is None:
+        await register_message_owner(sent, owner_id)
+    if isinstance(exception, BotError) and hasattr(sent, "message_id"):
+        from utils.message_context import save_message_context
+        await save_message_context(sent.chat.id, sent.message_id, {
+            "url": exception.url,
+            "service": exception.service.value if exception.service else None,
+            "error_code": exception.code.value,
+            "error_message": exception.message,
+        })
 
 
 def register_error_handler(dp: Dispatcher, bot: Bot) -> None:
@@ -153,81 +207,25 @@ def register_error_handler(dp: Dispatcher, bot: Bot) -> None:
     async def global_error_handler(event: ErrorEvent):
         exception = event.exception
         user, chat = _extract_user_and_chat(event.update)
-        who = f"user={user.id if user else None} chat={chat.id if chat else None}"
-        if isinstance(exception, BotError):
-            # one line per BotError; expected user-facing outcomes are not errors
-            level = logging.WARNING if exception.code in _EXPECTED_CODES else logging.ERROR
-            svc = exception.service.value if exception.service else None
-            logger.log(level, f"BotError {exception.code.value} service={svc} {who} url={exception.url} msg={exception.message}")
-        else:
-            logger.error(f"Global error handler triggered: {type(exception).__name__}: {exception} {who}")
+        message = _extract_message(event.update)
+        if message:
+            hub = dp.workflow_data.get("_translator_hub")
+            if not hub:
+                logger.error("TranslatorHub not found in workflow_data")
+            i18n = hub.get_translator_by_locale(await _resolve_language(chat, user)) if hub else None
+            owner = user or message.from_user
+            await report_error(
+                exception, bot=bot, message=message, user_id=owner.id if owner else None, i18n=i18n,
+            )
+            return
 
-        if isinstance(exception, TelegramBadRequest) and _is_ignorable_tg_error(exception):
+        if _is_ignorable_tg_error(exception):
             logger.info(f"Ignoring non-actionable Telegram error: {exception}")
             return
-
-        message = _extract_message(event.update)
-        if not message:
-            tb = traceback.format_exc()
-            logger.error(f"Error without message context: {exception}", exc_info=exception)
-            event_type = getattr(event.update, "event_type", "unknown")
-            alert_key = f"unhandled_nomessage_{type(exception).__name__}"
-            await send_admin_alert(
-                bot=bot,
-                title=f"Error in {event_type} Update",
-                message=str(exception),
-                traceback_str=tb,
-                alert_key=alert_key,
-                cooldown_seconds=300,
-            )
-            return
-
-        hub = dp.workflow_data.get("_translator_hub")
-        if not hub:
-            logger.error("TranslatorHub not found in workflow_data")
-            try:
-                from middlewares.button_owner import register_message_owner
-                from utils.ephemeral import send_smart_message
-                from utils.error_messages import get_error_keyboard
-                owner_id = user.id if user else (message.from_user.id if message.from_user else None)
-                reply_markup = get_error_keyboard(None, owner_id=owner_id)
-                sent = await send_smart_message(message, "❌ An error occurred. Please try again later.", for_user_id=owner_id, reply_markup=reply_markup)
-                if owner_id and sent and getattr(sent, "ephemeral_message_id", None) is None:
-                    await register_message_owner(sent, owner_id)
-            except TelegramAPIError:
-                pass
-            return
-
-        lang = await _resolve_language(chat, user)
-        i18n: TranslatorRunner = hub.get_translator_by_locale(lang)
-
-        if isinstance(exception, BotError):
-            await _handle_bot_error(exception, message, user, chat, i18n, bot)
-        else:
-            try:
-                from middlewares.button_owner import register_message_owner
-                from utils.ephemeral import send_smart_message
-                from utils.error_messages import get_error_keyboard
-                owner_id = user.id if user else (message.from_user.id if message.from_user else None)
-                reply_markup = get_error_keyboard(i18n, owner_id=owner_id)
-                sent = await send_smart_message(message, i18n.error.generic(), for_user_id=owner_id, reply_markup=reply_markup)
-                if owner_id and sent and getattr(sent, "ephemeral_message_id", None) is None:
-                    await register_message_owner(sent, owner_id)
-            except TelegramAPIError:
-                pass
-
-            tb = traceback.format_exc()
-            logger.error(f"Unhandled error: {exception}", exc_info=exception)
-            alert_key = f"unhandled_{type(exception).__name__}_{exception.__traceback__.tb_lineno if exception.__traceback__ else 0}"
-            await send_admin_alert(
-                bot=bot,
-                title=f"Unhandled Exception: {type(exception).__name__}",
-                message=str(exception),
-                context={
-                    "User ID": str(user.id) if user else (str(message.from_user.id) if message and message.from_user else None),
-                    "Chat ID": str(chat.id) if chat else (str(message.chat.id) if message and hasattr(message, "chat") else None),
-                },
-                traceback_str=tb,
-                alert_key=alert_key,
-                cooldown_seconds=300,
-            )
+        logger.error(f"Error without message context: {exception}", exc_info=exception)
+        event_type = getattr(event.update, "event_type", "unknown")
+        await send_admin_alert(
+            bot=bot, title=f"Error in {event_type} Update", message=str(exception),
+            traceback_str="".join(traceback.format_exception(exception)),
+            alert_key=_exception_key(exception),
+        )

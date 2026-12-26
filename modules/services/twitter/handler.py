@@ -3,7 +3,7 @@ from collections.abc import Iterator
 import httpx
 from aiogram import F, Router
 from aiogram.types import Message
-from aiogram.utils.chat_action import ChatActionSender
+from utils.chat_action import ChatActionSender
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import Config
@@ -19,7 +19,7 @@ twitter_router = Router(name="twitter")
 TWITTER_REGEX = r"https?://(?:[\w-]+\.)?(?:twitter|x|fxtwitter|fixupx|vxtwitter|fixvx|twittpr)\.com/(?:[\w-]+/){1,2}status/\d+"
 
 
-@twitter_router.message(F.text.regexp(TWITTER_REGEX))
+@twitter_router.message(F.text.regexp(TWITTER_REGEX, mode="search"))
 async def twitter_handler(
     message: Message,
     db_session: AsyncSession,

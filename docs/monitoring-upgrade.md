@@ -9,7 +9,7 @@ retained in this commit; they are old and need a separate, staged upgrade.
 2. Before starting Alloy, validate its config:
    `docker run --rm -v "$PWD/alloy/config.alloy:/etc/alloy/config.alloy:ro" grafana/alloy:v1.22.1 validate /etc/alloy/config.alloy`.
 3. Stop the old collector: `docker stop charlotte_promtail` (if present).
-   Start Alloy with `docker compose --profile production up -d alloy`.
+   Start Alloy with `docker compose --profile monitoring up -d alloy`.
    Check logs and Grafana Explore `{container="charlotte_bot"}`; confirm
    `container`, `stream`, and `job` labels and that dev logs are not ingested.
    Alloy persists its own offsets in alloy-data. Promtail used a temporary
@@ -64,7 +64,7 @@ and investigate; never point the old image at the modified candidate volume.
 
 ### Production procedure (manual approval gates)
 
-1. Record running digests with `scripts/pin-running-images.py`. Check free disk
+1. Record running digests (`docker compose images`). Check free disk
    space and snapshot actual configurations, Grafana provisioning/plugins and
    secrets (including any customized `GF_SECURITY_SECRET_KEY`). Export important
    dashboards. Pause Alloy ingestion, stop Loki/Grafana cleanly, snapshot their

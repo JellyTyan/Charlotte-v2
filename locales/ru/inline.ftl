@@ -3,10 +3,11 @@ inline-url-received = Получила твою ссылку, начинаю р�
     { $url }
 inline-download-title = Скачать через Шарлотту
 inline-download-desc = Ого, тяжеловато! Нажми, чтобы скачать прямо в этом чате.
-inline-download-msg = Нашла кое-что в { $service }!
+inline-download-msg = ⏳ Скачиваю из { $service }, подожди немного…
+inline-dm-msg = Такое могу отдать только в личке. Нажми кнопку ниже.
 
     Забери файл — переходи ко мне в чат по кнопке ниже:
-inline-download-btn = 📥 Забрать файл
+inline-download-btn = 📥 Открыть в личке
 
 inline-hint-saves-title = Моя медиатека
 inline-hint-saves-desc = Набери название сохранёнки (например: котики, мем...)

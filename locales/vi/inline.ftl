@@ -3,10 +3,11 @@ inline-url-received = Mình nhận được link rồi, để mình xem thử...
     { $url }
 inline-download-title = Tải qua Charlotte
 inline-download-desc = Ôi, hơi nặng nhỉ! Bấm để tải ngay trong chat này.
-inline-download-msg = Mình tìm được thứ này trên { $service }!
+inline-download-msg = ⏳ Mình đang tải từ { $service }, chờ chút nhé…
+inline-dm-msg = Cái này mình chỉ gửi được trong chat riêng. Bấm nút bên dưới nhé.
 
     Bấm nút bên dưới để vào chat với mình và nhận tệp nhé:
-inline-download-btn = 📥 Nhận tệp
+inline-download-btn = 📥 Mở trong chat riêng
 
 inline-hint-saves-title = Thư viện của mình
 inline-hint-saves-desc = Nhập tên nội dung đã lưu (ví dụ: mèo, meme...)

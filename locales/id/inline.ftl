@@ -3,10 +3,11 @@ inline-url-received = Link darimu sudah kuterima, aku cek dulu...
     { $url }
 inline-download-title = Unduh lewat Charlotte
 inline-download-desc = Wah, agak besar! Ketuk untuk mengunduh langsung di chat ini.
-inline-download-msg = Aku menemukan sesuatu di { $service }!
+inline-download-msg = ⏳ Sedang mengunduh dari { $service }, tunggu sebentar…
+inline-dm-msg = Yang ini hanya bisa kukirim lewat chat pribadi. Ketuk tombol di bawah.
 
     Ambil filenya dengan masuk ke chat-ku lewat tombol di bawah:
-inline-download-btn = 📥 Ambil file
+inline-download-btn = 📥 Buka di chat pribadi
 
 inline-hint-saves-title = Perpustakaan mediaku
 inline-hint-saves-desc = Ketik nama media yang disimpan (misalnya: kucing, meme...)

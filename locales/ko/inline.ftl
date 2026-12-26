@@ -3,10 +3,11 @@ inline-url-received = 링크 받았어, 이제 확인해 볼게...
     { $url }
 inline-download-title = Charlotte로 다운로드
 inline-download-desc = 우와, 좀 크네! 누르면 이 채팅에서 바로 다운로드할 수 있어.
-inline-download-msg = { $service }에서 뭔가 찾았어!
+inline-download-msg = ⏳ { $service }에서 다운로드 중이야. 잠깐만 기다려 줘…
+inline-dm-msg = 이건 개인 채팅으로만 보낼 수 있어. 아래 버튼을 눌러 줘.
 
     아래 버튼을 눌러 내 채팅으로 와서 파일을 받아 가:
-inline-download-btn = 📥 파일 받기
+inline-download-btn = 📥 개인 채팅에서 열기
 
 inline-hint-saves-title = 내 미디어 보관함
 inline-hint-saves-desc = 저장한 미디어의 이름을 입력해 봐 (예: 고양이, 밈...)

@@ -3,7 +3,7 @@ from collections.abc import Iterator
 import httpx
 from aiogram import F, Router
 from aiogram.types import Message
-from aiogram.utils.chat_action import ChatActionSender
+from utils.chat_action import ChatActionSender
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.service_list import Services
@@ -21,7 +21,7 @@ DOUYIN_REGEX = (
 )
 
 
-@douyin_router.message(F.text.regexp(DOUYIN_REGEX))
+@douyin_router.message(F.text.regexp(DOUYIN_REGEX, mode="search"))
 async def douyin_handler(message: Message, db_session: AsyncSession, http_client: httpx.AsyncClient):
     raw_text = message.text or message.caption
     if not raw_text or not message.from_user:

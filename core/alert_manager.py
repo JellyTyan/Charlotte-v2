@@ -7,7 +7,6 @@ from typing import Any
 
 from aiogram import Bot
 from aiogram.enums import ParseMode
-from aiogram.exceptions import TelegramAPIError
 
 from core.config import settings
 from storage.cache import redis_client as r_module
@@ -92,6 +91,11 @@ async def send_admin_alert(
     try:
         await bot.send_message(settings.ADMIN_ID, text, parse_mode=ParseMode.HTML)
         return True
-    except TelegramAPIError as e:
+    except Exception as e:  # noqa: BLE001 - reporting a failure must not become another one
         logger.error(f"Failed to send admin alert: {e}")
+        if client:
+            try:
+                await client.delete(f"alert_cooldown:{alert_key}")  # not delivered: let the next one through
+            except Exception as err:  # noqa: BLE001
+                logger.debug(f"Redis alert cooldown reset failed: {err}")
         return False

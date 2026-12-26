@@ -1,0 +1,446 @@
+# Charlotte: the bot, the downloader and the database. Deployment: docs/deploy.md
+#
+# Always on: everything a download needs, the database and its backup.
+# Optional, listed in COMPOSE_PROFILES in .env (comma separated):
+#   monitoring        logs, metrics and Grafana
+#   host-metrics      cAdvisor and node_exporter (privileged)
+#   database-metrics  PostgreSQL and Valkey exporters
+#   alerting          Alertmanager
+services:
+  charlotte:
+    container_name: charlotte_bot
+    env_file: .env
+    build: .
+    restart: unless-stopped
+    user: "1000:1000"
+    volumes:
+    - ${STORAGE_HOST_PATH:-./storage}/temp:/app/storage/temp
+    - ${LOGS_HOST_PATH:-./logs}:/app/logs
+    tmpfs:
+    - /tmp:noexec,nosuid,nodev
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+    - charlotte-net
+    - engine-net
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+      engine:
+        condition: service_healthy
+    environment:
+      MEDIA_CORE_URL: http://engine:8080/media
+      LOSSLESS_CORE_URL: http://engine:8080/lossless
+      METRICS_ENABLED: 'true'
+      METRICS_PORT: '9108'
+    logging: &id001
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+    stop_grace_period: 90s
+  redis:
+    container_name: charlotte_redis
+    image: ${VALKEY_IMAGE:-valkey/valkey:8-alpine}
+    restart: unless-stopped
+    command: valkey-server --save 60 1 --loglevel warning
+    volumes:
+    - redis-data:/data
+    ports:
+    - 127.0.0.1:6379:6379
+    networks:
+    - charlotte-net
+    logging: *id001
+    healthcheck:
+      test:
+      - CMD
+      - valkey-cli
+      - ping
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  # Charlotte Engine downloads everything. It has no internet access of its own:
+  # all traffic leaves through the gateway (direct IPv4 or a WireGuard tunnel).
+  engine:
+    image: ${ENGINE_IMAGE:-ghcr.io/jellytyan/charlotte-engine:latest}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 35s
+    environment:
+      ENGINE_BGUTIL_PRIVATE: "1"
+      APPLEMUSIC_DEV_TOKEN: ${APPLEMUSIC_DEV_TOKEN:-}
+      PIXIV_REFRESH_TOKEN: ${PIXIV_REFRESH_TOKEN:-}
+    volumes:
+    - ./engine/engine.json:/etc/charlotte-engine/engine.json:ro
+    - ${STORAGE_HOST_PATH:-./storage}:/app/storage
+    tmpfs:
+    - /tmp:noexec,nosuid,nodev,size=64m
+    secrets: [gateway_token]
+    networks:
+      engine-net: {}
+      bgutil-net:
+        aliases: [engine-bgutil]
+    depends_on:
+      storage-init:
+        condition: service_completed_successfully
+      engine-queue:
+        condition: service_healthy
+      gateway:
+        condition: service_healthy
+      bgutil:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, /engine, -healthcheck]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+    logging: *id001
+  # The engine and the bot run as UID 1000; Docker and older cores leave root-owned folders.
+  storage-init:
+    image: ${ENGINE_IMAGE:-ghcr.io/jellytyan/charlotte-engine:latest}
+    user: "0:0"
+    network_mode: none
+    entrypoint: [/bin/sh, -c]
+    command:
+    - cd /app/storage && mkdir -p temp instagram-state cookies/instagram cookies/reddit cookies/youtube && chown 1000:1000 temp && chmod 750 temp && chown -R 1000:1000 instagram-state cookies && chmod 700 instagram-state && chown -R 1000:1000 /app/logs
+    volumes:
+    - ${STORAGE_HOST_PATH:-./storage}:/app/storage
+    - ${LOGS_HOST_PATH:-./logs}:/app/logs
+  # Separate from the bot's cache: this one is a durable queue and never evicts.
+  engine-queue:
+    image: ${VALKEY_IMAGE:-valkey/valkey:8-alpine}
+    restart: unless-stopped
+    command: valkey-server --save "" --appendonly yes --maxmemory-policy noeviction --loglevel warning
+    volumes:
+    - engine-queue:/data
+    networks:
+    - engine-net
+    logging: *id001
+    healthcheck:
+      test: [CMD, valkey-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  gateway:
+    image: ${EGRESS_IMAGE:-ghcr.io/jellytyan/charlotte-egress:latest}
+    depends_on: [wg-1, wg-2]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+    - ./engine/gateway.json:/etc/charlotte-egress/gateway.json:ro
+    secrets: [gateway_token]
+    networks:
+    - engine-net
+    - tunnel-net
+    - egress-wan
+    healthcheck:
+      test: [CMD, /gateway, -healthcheck]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging: *id001
+  wg-1: &tunnel
+    image: ${WIREPROXY_IMAGE:-ghcr.io/jellytyan/charlotte-egress-wireproxy:latest}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    secrets:
+    - source: wireguard_1
+      target: wireguard_config
+    networks:
+    - tunnel-net
+    - egress-wan
+    logging: *id001
+  wg-2:
+    <<: *tunnel
+    secrets:
+    - source: wireguard_2
+      target: wireguard_config
+  bgutil:
+    image: ${BGUTIL_IMAGE:-ghcr.io/jellytyan/charlotte-engine-bgutil:latest}
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=32m
+    mem_limit: 768m
+    cpus: 2.0
+    pids_limit: 128
+    networks:
+    - bgutil-net
+    healthcheck:
+      test: [CMD, /usr/local/bin/node, -e, 'fetch("http://127.0.0.1:4416/ping").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: none
+  postgres:
+    container_name: charlotte_db
+    image: ${POSTGRES_IMAGE:-postgres:18.7-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    volumes:
+    - postgres-data:/var/lib/postgresql
+    networks:
+    - charlotte-net
+    logging: *id001
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+  migrations:
+    container_name: charlotte_migrations
+    env_file: .env
+    build: .
+    user: "1000:1000"
+    command: alembic upgrade head
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+    - charlotte-net
+    logging: *id001
+  telegram-bot-api:
+    image: ${TELEGRAM_BOT_API_IMAGE:-aiogram/telegram-bot-api:latest}
+    pull_policy: always
+    container_name: telegram-bot-api
+    restart: always
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH}
+      TELEGRAM_LOCAL: ${TELEGRAM_LOCAL}
+    volumes:
+    - telegram-bot-api-data:/var/lib/telegram-bot-api
+    networks:
+    - charlotte-net
+    logging: *id001
+  pg_backup:
+    image: ${POSTGRES_BACKUP_IMAGE:-prodrigestivill/postgres-backup-local:18}
+    container_name: charlotte_db_backup
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      BACKUP_DIR: /backups
+      BACKUP_KEEP_DAYS: '7'
+      BACKUP_KEEP_WEEKS: '4'
+      BACKUP_KEEP_MONTHS: '6'
+      SCHEDULE: 0 2 * * *
+      POSTGRES_EXTRA_OPTS: -Z1
+    volumes:
+    - ./backups:/backups
+    networks:
+    - charlotte-net
+    restart: always
+    logging: *id001
+
+  # ── Optional: monitoring ───────────────────────────────────────────────
+  loki:
+    profiles: [monitoring]
+    image: ${LOKI_IMAGE:-grafana/loki:2.9.0}
+    container_name: charlotte_loki
+    restart: unless-stopped
+    command: -config.file=/etc/loki/local-config.yaml -query-scheduler.max-outstanding-requests-per-tenant=4096 -querier.max-outstanding-requests-per-tenant=4096
+    volumes:
+    - loki-data:/loki
+    networks:
+    - charlotte-net
+  alloy:
+    profiles: [monitoring]
+    image: ${ALLOY_IMAGE:-grafana/alloy:v1.22.1}
+    container_name: charlotte_alloy
+    restart: unless-stopped
+    command:
+    - run
+    - --storage.path=/var/lib/alloy/data
+    - /etc/alloy/config.alloy
+    volumes:
+    - /var/run/docker.sock:/var/run/docker.sock:ro
+    - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+    - alloy-data:/var/lib/alloy/data
+    networks:
+    - charlotte-net
+    depends_on:
+    - loki
+    logging: *id001
+  prometheus:
+    profiles: [monitoring]
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.13.7}
+    restart: unless-stopped
+    command:
+    - --config.file=/etc/prometheus/prometheus.yml
+    - --storage.tsdb.path=/prometheus
+    - --storage.tsdb.retention.time=15d
+    - --storage.tsdb.retention.size=2GB
+    volumes:
+    - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    - prometheus-data:/prometheus
+    networks:
+    - charlotte-net
+    - engine-net
+    logging: *id001
+  grafana:
+    profiles: [monitoring]
+    image: ${GRAFANA_IMAGE:-grafana/grafana:10.2.0}
+    container_name: charlotte_grafana
+    restart: unless-stopped
+    ports:
+    - 127.0.0.1:3000:3000
+    environment:
+    - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+    volumes:
+    - grafana-data:/var/lib/grafana
+    - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+    - charlotte-net
+    depends_on:
+    - loki
+    - prometheus
+  cadvisor:
+    image: ${CADVISOR_IMAGE:-ghcr.io/google/cadvisor:v0.60.6}
+    profiles: [host-metrics]
+    restart: unless-stopped
+    privileged: true
+    command:
+      - --docker_only=true
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service
+      - --housekeeping_interval=15s
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    devices:
+      - /dev/kmsg:/dev/kmsg
+    networks: [charlotte-net]
+    logging: *id001
+  node-exporter:
+    image: ${NODE_EXPORTER_IMAGE:-prom/node-exporter:v1.13.1}
+    profiles: [host-metrics]
+    restart: unless-stopped
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.meminfo
+      - --collector.filesystem
+      - --collector.loadavg
+      - --collector.diskstats
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($$|/)
+    volumes:
+      - /:/host:ro,rslave
+    networks: [charlotte-net]
+    logging: *id001
+  redis-exporter:
+    image: ${REDIS_EXPORTER_IMAGE:-oliver006/redis_exporter:v1.99.0}
+    profiles: [database-metrics]
+    restart: unless-stopped
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    networks: [charlotte-net]
+    logging: *id001
+    depends_on:
+      redis:
+        condition: service_healthy
+  postgres-exporter:
+    image: ${POSTGRES_EXPORTER_IMAGE:-quay.io/prometheuscommunity/postgres-exporter:v0.21.1}
+    profiles: [database-metrics]
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_USER: charlotte_metrics
+    command:
+      - --datasource.uri=postgres:5432/${POSTGRES_DB}?sslmode=disable
+      - --datasource.pass-file=/run/secrets/pg_metrics_password
+    secrets: [pg_metrics_password]
+    networks: [charlotte-net]
+    logging: *id001
+    depends_on:
+      postgres:
+        condition: service_healthy
+  alertmanager:
+    image: ${ALERTMANAGER_IMAGE:-prom/alertmanager:v0.35.1}
+    profiles: [alerting]
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --cluster.listen-address=
+    secrets: [alert_bot_token, alert_chat_id]
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    networks: [charlotte-net]
+    logging: *id001
+networks:
+  charlotte-net:
+    driver: bridge
+  engine-net:
+    internal: true
+  tunnel-net:
+    internal: true
+  bgutil-net:
+    internal: true
+  egress-wan:
+    enable_ipv6: true # some tunnel servers have only an IPv6 endpoint
+secrets:
+  gateway_token:
+    file: ./secrets/gateway_token
+  wireguard_1:
+    file: ./secrets/wireguard-1.conf
+  wireguard_2:
+    file: ./secrets/wireguard-2.conf
+  pg_metrics_password:
+    file: ${PG_METRICS_PASSWORD_FILE:-../charlotte-monitoring-secrets/pg-metrics-password}
+  alert_bot_token:
+    file: ${ALERT_BOT_TOKEN_FILE:-../charlotte-monitoring-secrets/alert-bot-token}
+  alert_chat_id:
+    file: ${ALERT_CHAT_ID_FILE:-../charlotte-monitoring-secrets/alert-chat-id}
+volumes:
+  redis-data: {}
+  engine-queue: {}
+  # Keep this name: it holds the production database.
+  postgres-data:
+    name: ${POSTGRES_VOLUME_NAME:-${COMPOSE_PROJECT_NAME}_postgres-data}
+  telegram-bot-api-data: {}
+  loki-data: {}
+  grafana-data: {}
+  alloy-data: {}
+  prometheus-data: {}
+  alertmanager-data: {}

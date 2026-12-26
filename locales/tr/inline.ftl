@@ -3,10 +3,11 @@ inline-url-received = Bağlantını aldım, hemen bakıyorum...
     { $url }
 inline-download-title = Charlotte ile indir
 inline-download-desc = Vay, biraz büyükmüş! Bu sohbette indirmek için dokun.
-inline-download-msg = { $service } üzerinde bir şey buldum!
+inline-download-msg = ⏳ { $service } üzerinden indiriyorum, biraz bekle…
+inline-dm-msg = Bunu yalnızca özel sohbette gönderebilirim. Aşağıdaki düğmeye dokun.
     
     Dosyanı almak için aşağıdaki düğmeyle benimle olan sohbeti aç:
-inline-download-btn = 📥 Dosyayı al
+inline-download-btn = 📥 Özel sohbette aç
 
 inline-hint-saves-title = Medya arşivim
 inline-hint-saves-desc = Kaydettiğin medyanın adını yaz (örneğin: kediler, meme...)

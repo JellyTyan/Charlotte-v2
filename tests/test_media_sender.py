@@ -330,7 +330,7 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(m.media_sender, 'get_user_settings', AsyncMock(side_effect=track('settings', UserSettingsJson()))):
             await self.sender.send(self.message, self.items, service='instagram', cache_key='key',
                                    db_session=session, on_delivered=track('paid'))
-        self.assertEqual(order, ['commit', 'dump', 'cache', 'settings', 'commit', 'send', 'paid',
+        self.assertEqual(order, ['settings', 'commit', 'dump', 'cache', 'commit', 'send', 'paid',
                                  'history', 'reaction', 'stats', 'cleanup'])
         self.assertEqual(self.observe.call_args.kwargs, {'service': 'Instagram', 'outcome': 'delivered'})
 

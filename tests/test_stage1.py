@@ -72,29 +72,12 @@ with patched_modules({
 
 
 
-def redis_modules(result=None):
-    cache = module("storage.cache.redis_client", redis_client=None,
-                   media_redis_client=types.SimpleNamespace(get=AsyncMock(return_value=result)))
-    return {"storage.cache.redis_client": cache}
-
-
 class TaskTests(unittest.IsolatedAsyncioTestCase):
-    async def test_redis_terminal_errors_do_not_fall_back_to_http(self):
-        for data, code in [(b'{"status":"failed","error":"not_found"}', ErrorCode.NOT_FOUND),
-                           ('{"status":"cancelled","items":[]}', ErrorCode.DOWNLOAD_CANCELLED)]:
-            with self.subTest(code=code), patched_modules(redis_modules(data)):
-                client = AsyncMock()
-                with self.assertRaises(BotError) as ctx:
-                    await manager_module.wait_for_media_task("id", "url", Services.YOUTUBE, 1, client)
-                self.assertEqual(ctx.exception.code, code)
-                client.get.assert_not_awaited()
-
     async def test_timeout_sends_remote_cancel(self):
         client = AsyncMock()
         client.post.return_value = Mock(raise_for_status=Mock())
-        with patched_modules(redis_modules()):
-            with self.assertRaises(BotError):
-                await manager_module.wait_for_media_task("id", "url", Services.YOUTUBE, 1, client, max_wait=-1)
+        with self.assertRaises(BotError):
+            await manager_module.wait_for_media_task("id", "url", Services.YOUTUBE, 1, client, max_wait=-1)
         client.post.assert_awaited_once_with("http://core/cancel/id", timeout=5.0)
 
     async def test_cancel_active_and_queued_then_allow_new_download(self):
@@ -157,14 +140,13 @@ class TaskTests(unittest.IsolatedAsyncioTestCase):
                 return httpx.Response(202, json={"task_id": "actual-id"})
             return httpx.Response(200)
         async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-            with patched_modules(redis_modules()):
-                task = asyncio.create_task(tm.run_media_download(1, "url", Services.YOUTUBE, {}, client))
-                await asyncio.wait_for(started.wait(), 1)
-                self.assertTrue(await tm.cancel_user(1))
-                release.set()
-                with self.assertRaises(BotError) as ctx:
-                    await asyncio.wait_for(task, 1)
-                self.assertEqual(ctx.exception.code, ErrorCode.DOWNLOAD_CANCELLED)
+            task = asyncio.create_task(tm.run_media_download(1, "url", Services.YOUTUBE, {}, client))
+            await asyncio.wait_for(started.wait(), 1)
+            self.assertTrue(await tm.cancel_user(1))
+            release.set()
+            with self.assertRaises(BotError) as ctx:
+                await asyncio.wait_for(task, 1)
+            self.assertEqual(ctx.exception.code, ErrorCode.DOWNLOAD_CANCELLED)
         self.assertEqual(paths, ["/enqueue", "/cancel/actual-id"])
         self.assertFalse(tm._scheduler.scopes._scopes)
 

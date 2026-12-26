@@ -3,10 +3,11 @@ inline-url-received = لینکت به دستم رسید، دارم بررسیش 
     { $url }
 inline-download-title = دانلود از طریق شارلوت
 inline-download-desc = اوه، سنگینه! اینجا بزن تا مستقیم در همین چت دانلودش کنم.
-inline-download-msg = یه چیزایی توی { $service } پیدا کردم!
+inline-download-msg = ⏳ دارم از { $service } دانلود می‌کنم، یه لحظه صبر کن…
+inline-dm-msg = این یکی رو فقط توی چت خصوصی می‌تونم بفرستم. دکمهٔ زیر رو بزن.
 
     برای دریافت فایل — از دکمه زیر وارد چت من شو:
-inline-download-btn = 📥 دریافت فایل
+inline-download-btn = 📥 باز کردن در چت خصوصی
 
 inline-hint-saves-title = کتابخانه رسانه من
 inline-hint-saves-desc = نام ذخیره‌شده رو تایپ کن (مثلاً: گربه‌ها، میم...)

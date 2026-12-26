@@ -1,6 +1,9 @@
+# Differences for a local test bot. Start with scripts/dev-compose.sh only:
+# it selects .env.dev and a separate project, never the production bot.
 services:
   charlotte:
-    env_file: .env.dev
+    container_name: !reset null
+    env_file: !override .env.dev
     environment:
       TELEGRAM_LOCAL: 'false'
       TELEGRAM_SERVER_URL: https://api.telegram.org
@@ -8,8 +11,6 @@ services:
       TELEGRAM_API_HASH: dev
       DATABASE_URL: postgresql+asyncpg://charlotte_dev:charlotte_dev@postgres/charlotte_dev
       REDIS_URL: redis://redis:6379
-      MEDIA_CORE_URL: http://media-core:9546
-      LOSSLESS_CORE_URL: http://lossless-core:7856
       MUSIC_REFRESH: 'false'
       METRICS_ENABLED: 'false'
       CHARLOTTE_DEV_ENV: ${CHARLOTTE_DEV_ENV:?use --env-file .env.dev}
@@ -17,7 +18,8 @@ services:
     - ./.dev/storage/temp:/app/storage/temp
     - ./.dev/logs:/app/logs
   migrations:
-    env_file: .env.dev
+    container_name: !reset null
+    env_file: !override .env.dev
     environment:
       TELEGRAM_LOCAL: 'false'
       TELEGRAM_SERVER_URL: https://api.telegram.org
@@ -25,35 +27,44 @@ services:
       TELEGRAM_API_HASH: dev
       DATABASE_URL: postgresql+asyncpg://charlotte_dev:charlotte_dev@postgres/charlotte_dev
       REDIS_URL: redis://redis:6379
-      MEDIA_CORE_URL: http://media-core:9546
-      LOSSLESS_CORE_URL: http://lossless-core:7856
       MUSIC_REFRESH: 'false'
   redis:
-    image: ${DEV_VALKEY_IMAGE:-valkey/valkey:8-alpine}
-  bgutil:
-    image: ${DEV_BGUTIL_IMAGE:-brainicism/bgutil-ytdlp-pot-provider:latest}
+    container_name: !reset null
+    ports: !reset []
   postgres:
-    image: ${DEV_POSTGRES_IMAGE:-postgres:18.7-alpine}
+    container_name: !reset null
     environment:
       POSTGRES_USER: charlotte_dev
       POSTGRES_PASSWORD: charlotte_dev
       POSTGRES_DB: charlotte_dev
-  media-core:
-    image: ${DEV_MEDIA_CORE_IMAGE:-ghcr.io/jellytyan/media-core:latest}
+  engine:
     volumes:
     - ./.dev/storage:/app/storage
-    environment:
-      PORT: '9546'
-      TWITTER_AUTH_TOKEN: ${DEV_AUTH_TOKEN:-}
-      TWITTER_CSRF_TOKEN: ${DEV_CSRF_TOKEN:-}
-      PIXIV_REFRESH_TOKEN: ${DEV_PIXIV_REFRESH_TOKEN:-}
-      METRICS_ENABLED: 'false'
-      EGRESS_GATEWAY_ENABLED: 'false'
-  lossless-core:
-    image: ${DEV_LOSSLESS_CORE_IMAGE:-ghcr.io/jellytyan/lossless-core:latest}
-    volumes:
-    - ./.dev/storage:/app/storage
+    - ./.dev/engine.json:/etc/charlotte-engine/engine.json:ro  # written by scripts/dev-compose.sh
     environment:
       APPLEMUSIC_DEV_TOKEN: ${DEV_APPLEMUSIC_DEV_TOKEN:-}
-      METRICS_ENABLED: 'false'
-      EGRESS_GATEWAY_ENABLED: 'false'
+      PIXIV_REFRESH_TOKEN: ${DEV_PIXIV_REFRESH_TOKEN:-}
+  storage-init:
+    volumes:
+    - ./.dev/storage:/app/storage
+    - ./.dev/logs:/app/logs
+  # Not used by the test bot.
+  telegram-bot-api:
+    profiles: [production-only]
+  pg_backup:
+    profiles: [production-only]
+  # Docker Desktop: Wireproxy cannot read files bind-mounted from macOS, so
+  # scripts/setup-engine.sh puts the keys into named volumes.
+  wg-1:
+    volumes: !override ["wg-1:/etc/wireproxy:ro"]
+    secrets: !reset []
+  wg-2:
+    volumes: !override ["wg-2:/etc/wireproxy:ro"]
+    secrets: !reset []
+volumes:
+  wg-1:
+    name: charlotte-dev-wg-1
+    external: true
+  wg-2:
+    name: charlotte-dev-wg-2
+    external: true

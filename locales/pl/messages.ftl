@@ -117,6 +117,7 @@ error-download-canceled = Dobrze, zatrzymałam pobieranie.
 error-generic = Ojej, coś poszło nie tak, przepraszam.
 error-not-supported = Tego linku jeszcze nie umiem pobrać, przepraszam. Może to strona, a nie sam plik?
 error-rate-limited = Serwis prosi, żebym chwilę poczekała. Spróbujesz za minutkę?
+error-queue-full = Mam już za dużo linków w kolejce. Wyślesz mi ten jeszcze raz trochę później?
 error-preview-only = Udało się pobrać tylko 30-sekundowy zwiastun, a nie cały utwór, przepraszam.
 
 download-cancel = Anuluję! Już zatrzymane.

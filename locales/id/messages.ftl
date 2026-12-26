@@ -116,6 +116,7 @@ error-download-canceled = Oke, unduhannya sudah kuhentikan.
 error-generic = Ups, ada yang nggak beres, maaf ya.
 error-not-supported = Aku belum bisa mengunduh dari link ini, maaf ya. Mungkin ini halaman web, bukan filenya?
 error-rate-limited = Layanannya memintaku menunggu sebentar. Mau coba lagi satu menit lagi?
+error-queue-full = Sudah terlalu banyak tautan di antreanku. Kirim yang ini lagi nanti, ya?
 error-preview-only = Aku cuma berhasil mengunduh cuplikan 30 detik, bukan lagu lengkapnya, maaf ya.
 
 download-cancel = Aku batalkan! Sudah berhenti.

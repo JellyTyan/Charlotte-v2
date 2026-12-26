@@ -1,9 +1,10 @@
+import re
 from collections.abc import Iterator
 
 import httpx
 from aiogram import F, Router
 from aiogram.types import Message
-from aiogram.utils.chat_action import ChatActionSender
+from utils.chat_action import ChatActionSender
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.errors import BotError, ErrorCode
@@ -16,9 +17,9 @@ from utils import escape_html, build_caption, format_author_link, extract_url
 
 insta_router = Router(name="instagram")
 
-INSTAGRAM_REGEX = r"https?://(?:www\.)?instagram\.com/(?:share/(?:(?:p|reels?)/)?|(?:p|reels?|tv)/)[\w-]+/?"
+INSTAGRAM_REGEX = r"https?://(?:www\.)?instagram\.com/(?:share/(?:(?:p|reels?)/)?|(?:[\w.]+/)?(?:p|reels?|tv)/)[\w-]+/?"
 
-@insta_router.message(F.text.regexp(INSTAGRAM_REGEX))
+@insta_router.message(F.text.regexp(INSTAGRAM_REGEX, mode="search"))
 async def instagram_handler(message: Message, db_session: AsyncSession, http_client: httpx.AsyncClient):
     if not message.text or not message.from_user:
         return
@@ -30,6 +31,8 @@ async def instagram_handler(message: Message, db_session: AsyncSession, http_cli
 
     if "/share/" in url:
         url = (await resolve_url(http_client, url)).split("?")[0]
+
+    url = re.sub(r"(instagram\.com)/(?!share/)[\w.]+/((?:p|reels?|tv)/)", r"\1/\2", url)  # /<user>/p/… is the same post
 
     # real shortcodes are 10-11 chars; longer ones are mangled pastes core can never resolve
     if len(url.rstrip("/").rsplit("/", 1)[-1]) > 15:

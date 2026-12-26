@@ -116,6 +116,7 @@ error-download-canceled = 알겠어, 다운로드를 멈췄어.
 error-generic = 앗, 뭔가 잘못됐어. 미안해.
 error-not-supported = 아직 이 링크에서는 다운로드할 줄 몰라, 미안해. 파일 자체가 아니라 웹페이지 링크 아닐까?
 error-rate-limited = 서비스가 잠깐 기다려 달래. 1분 뒤에 다시 해 볼래?
+error-queue-full = 대기 중인 링크가 이미 너무 많아. 이건 조금 있다가 다시 보내 줄래?
 error-preview-only = 전체 곡이 아니라 30초 미리 듣기만 다운로드했어, 미안해.
 
 download-cancel = 취소할게! 이제 멈췄어.

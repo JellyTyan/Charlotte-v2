@@ -1,0 +1,53 @@
+{
+  "api_listen": ":8088",
+  "socks_listen": ":1088",
+  "metrics_listen": ":9108",
+  "token_file": "/run/secrets/gateway_token",
+  "session_ttl": "45m",
+  "max_sessions": 128,
+  "max_connections": 128,
+  "max_session_connections": 16,
+  "handshake_timeout": "5s",
+  "dial_timeout": "15s",
+  "idle_timeout": "2m",
+  "allowed_ports": [
+    80,
+    443
+  ],
+  "deny_cidrs": [],
+  "providers": [
+    {
+      "id": "direct-v4",
+      "type": "direct",
+      "family": "ipv4"
+    },
+    {
+      "id": "wg-1",
+      "type": "socks5",
+      "family": "ipv6",
+      "endpoint": "wg-1:1080",
+      "probe": {
+        "host": "example.com",
+        "port": 443,
+        "interval": "15s",
+        "timeout": "5s",
+        "failure_threshold": 3,
+        "recovery_threshold": 1
+      }
+    },
+    {
+      "id": "wg-2",
+      "type": "socks5",
+      "family": "ipv6",
+      "endpoint": "wg-2:1080",
+      "probe": {
+        "host": "example.com",
+        "port": 443,
+        "interval": "15s",
+        "timeout": "5s",
+        "failure_threshold": 3,
+        "recovery_threshold": 1
+      }
+    }
+  ]
+}

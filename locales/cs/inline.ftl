@@ -3,10 +3,11 @@ inline-url-received = Mám tvůj odkaz, už se na to dívám...
     { $url }
 inline-download-title = Stáhnout přes Charlotte
 inline-download-desc = Fíha, to je těžké! Klikni sem a stáhni to přímo v tomto chatu.
-inline-download-msg = Našla jsem něco na { $service }!
+inline-download-msg = ⏳ Stahuji z { $service }, chviličku strpení…
+inline-dm-msg = Tohle můžu poslat jen do soukromého chatu. Klikni na tlačítko níže.
 
     Vyzvedni si soubor — přejdi ke mně do chatu pomocí tlačítka níže:
-inline-download-btn = 📥 Vyzvednout soubor
+inline-download-btn = 📥 Otevřít v soukromém chatu
 
 inline-hint-saves-title = Moje knihovna médií
 inline-hint-saves-desc = Zadej název uloženého média (např. kočičky, mem...)

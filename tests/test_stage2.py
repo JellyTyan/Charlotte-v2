@@ -43,6 +43,20 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(tm.metrics_snapshot()["admitted"], 1)
         self.assertEqual(tm.metrics_snapshot()["admitted"], 0)
 
+    async def test_links_sent_together_wait_and_download_one_by_one(self):
+        tm = manager_module.TaskManager()
+        active, peak, done = 0, 0, []
+        async def download(i):
+            nonlocal active, peak
+            active += 1
+            peak = max(peak, active)
+            await asyncio.sleep(0)
+            active -= 1
+            done.append(i)
+        results = await asyncio.gather(*(tm.run_download(1, 'url', download(i)) for i in range(11)), return_exceptions=True)
+        self.assertEqual((done, peak), (list(range(10)), 1))
+        self.assertIsInstance(results[10], manager_module.DownloadQueueFull)
+
     async def test_rejected_legacy_coroutine_is_closed(self):
         tm = manager_module.TaskManager(max_active=1, max_pending=0, max_per_user=1)
         ready = asyncio.Event()
@@ -57,7 +71,7 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
         try:
             with self.assertRaises(BotError) as ctx:
                 await tm.run_download(2, 'url', coro)
-            self.assertEqual(ctx.exception.code, ErrorCode.RATE_LIMITED)
+            self.assertEqual(ctx.exception.code, ErrorCode.QUEUE_FULL)
             self.assertIsNone(coro.cr_frame)
         finally:
             task.cancel()

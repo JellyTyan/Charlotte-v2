@@ -4,7 +4,7 @@ import re
 import httpx
 from aiogram import F, Router
 from aiogram.types import Message
-from aiogram.utils.chat_action import ChatActionSender
+from utils.chat_action import ChatActionSender
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import Config
@@ -19,7 +19,7 @@ pixiv_router = Router(name="pixiv")
 PIXIV_REGEX = r"https?://(?:www\.)?pixiv\.net/(?:(?:[a-z]{2}/)?artworks/|i/|member_illust\.php\?(?:[\w=]+&)*illust_id=)\d+"
 
 
-@pixiv_router.message(F.text.regexp(PIXIV_REGEX))
+@pixiv_router.message(F.text.regexp(PIXIV_REGEX, mode="search"))
 async def pixiv_handler(
     message: Message,
     db_session: AsyncSession,

@@ -1,0 +1,84 @@
+{
+  "listen": ":8080",
+  "egress": {
+    "api": "http://gateway:8088",
+    "socks": "gateway:1088",
+    "token_file": "/run/secrets/gateway_token",
+    "resolve_providers": {
+      "youtube": [
+        "wg-1",
+        "wg-2",
+        "direct-v4"
+      ],
+      "instagram": [
+        "wg-1",
+        "wg-2"
+      ],
+      "twitter": "direct-v4",
+      "tiktok": "direct-v4",
+      "douyin": "direct-v4",
+      "pinterest": "direct-v4",
+      "reddit": "direct-v4",
+      "pixiv": "direct-v4",
+      "soundcloud": "direct-v4",
+      "deezer": "direct-v4",
+      "spotify": "direct-v4",
+      "applemusic": "direct-v4"
+    }
+  },
+  "delivery": {
+    "root": "/app/storage/temp",
+    "gid": 1000
+  },
+  "storage": {
+    "max_attempt_bytes": 4294967296,
+    "system_reserve_bytes": 2147483648
+  },
+  "media": {
+    "max_processes": 2,
+    "threads_per_process": 2
+  },
+  "twitter": {
+    "enabled": true,
+    "auth_mode": "guest"
+  },
+  "youtube": {
+    "enabled": true,
+    "cookie_mode": "login_required",
+    "cookies_dir": "/app/storage/cookies/youtube",
+    "section_download": true,
+    "bgutil_url": "http://bgutil:4416"
+  },
+  "visual": {
+    "enabled": [
+      "instagram",
+      "tiktok",
+      "douyin",
+      "pinterest",
+      "reddit",
+      "pixiv"
+    ],
+    "cookies_dir": "/app/storage/cookies",
+    "instagram_cache_dir": "/app/storage/instagram-state"
+  },
+  "music": {
+    "ytmusic_enabled": true,
+    "deezer_enabled": true,
+    "spotify_enabled": true,
+    "applemusic_enabled": true,
+    "soundcloud_enabled": true
+  },
+  "queue": {
+    "workers": 4,
+    "youtube_workers": 2,
+    "capacity": 256,
+    "task_timeout": "10m",
+    "youtube_timeout": "30m",
+    "result_ttl": "24h",
+    "valkey": {
+      "addr": "engine-queue:6379",
+      "music_workers": 2,
+      "recover_unpublished": true
+    }
+  }
+}

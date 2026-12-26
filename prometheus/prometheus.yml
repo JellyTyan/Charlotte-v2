@@ -4,6 +4,7 @@ global:
   evaluation_interval: 30s
 rule_files:
   - /etc/prometheus/alerts.yml
+# Optional exporters are found by name as soon as their profile runs.
 scrape_configs:
   - job_name: prometheus
     static_configs:
@@ -11,26 +12,21 @@ scrape_configs:
   - job_name: charlotte
     static_configs:
       - targets: ['charlotte:9108']
-  - job_name: media-core
+  - job_name: engine
     sample_limit: 12000
-    label_limit: 20
-    file_sd_configs:
-      - files: ['/etc/prometheus/targets/media-core*.json']
-  - job_name: lossless-core
-    sample_limit: 12000
-    label_limit: 20
-    file_sd_configs:
-      - files: ['/etc/prometheus/targets/lossless-core*.json']
+    static_configs:
+      - targets: ['engine:8080']
   - job_name: egress-gateway
     sample_limit: 12000
-    label_limit: 20
-    file_sd_configs:
-      - files: ['/etc/prometheus/targets/egress-gateway*.json']
+    static_configs:
+      - targets: ['gateway:9108']
   - job_name: cadvisor
     scrape_interval: 30s
     sample_limit: 15000
-    file_sd_configs:
-      - files: ['/etc/prometheus/targets/cadvisor*.json']
+    dns_sd_configs:
+      - names: [cadvisor]
+        type: A
+        port: 8080
     metric_relabel_configs:
       - source_labels: [__name__]
         regex: 'container_(cpu_usage_seconds_total|memory_working_set_bytes|network_receive_bytes_total|network_transmit_bytes_total|fs_reads_bytes_total|fs_writes_bytes_total|fs_usage_bytes|last_seen)'
@@ -44,22 +40,32 @@ scrape_configs:
   - job_name: node
     scrape_interval: 30s
     sample_limit: 10000
-    file_sd_configs:
-      - files: ['/etc/prometheus/targets/node*.json']
+    dns_sd_configs:
+      - names: [node-exporter]
+        type: A
+        port: 9100
   - job_name: postgres
     scrape_interval: 30s
     sample_limit: 10000
-    file_sd_configs:
-      - files: ['/etc/prometheus/targets/postgres*.json']
+    dns_sd_configs:
+      - names: [postgres-exporter]
+        type: A
+        port: 9187
   - job_name: valkey
     scrape_interval: 30s
     sample_limit: 5000
-    file_sd_configs:
-      - files: ['/etc/prometheus/targets/valkey*.json']
+    dns_sd_configs:
+      - names: [redis-exporter]
+        type: A
+        port: 9121
   - job_name: alertmanager
-    file_sd_configs:
-      - files: ['/etc/prometheus/targets/alertmanager*.json']
+    dns_sd_configs:
+      - names: [alertmanager]
+        type: A
+        port: 9093
 alerting:
   alertmanagers:
-    - file_sd_configs:
-        - files: ['/etc/prometheus/targets/alertmanager*.json']
+    - dns_sd_configs:
+        - names: [alertmanager]
+          type: A
+          port: 9093

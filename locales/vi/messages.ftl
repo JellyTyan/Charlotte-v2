@@ -116,6 +116,7 @@ error-download-canceled = Được rồi, mình đã dừng tải.
 error-generic = Ôi, có gì đó không ổn, xin lỗi nha.
 error-not-supported = Mình chưa biết cách tải từ link này, xin lỗi nha. Có khi đây là trang web chứ không phải tệp?
 error-rate-limited = Dịch vụ bảo mình đợi một chút. Bạn thử lại sau một phút nhé?
+error-queue-full = Mình đang có quá nhiều liên kết chờ rồi. Lát nữa bạn gửi lại liên kết này nhé?
 error-preview-only = Mình chỉ tải được đoạn nghe thử 30 giây, không phải cả bài, xin lỗi nha.
 
 download-cancel = Mình hủy nhé! Đã dừng rồi.

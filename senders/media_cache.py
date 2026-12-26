@@ -11,10 +11,15 @@ from models.media import MediaContent, MediaType
 from models.media_cache import MediaCacheDTO, CacheMetadata, CacheItemMetadata
 from storage.db.repositories.media import get_media_cache, upsert_media_cache
 from utils.media_paths import checked_media_path, validate_media_items
+from senders import media_files
 from senders.media_files import get_input_media, get_thumb
 from senders.telegram_sender import TelegramSender
 
 logger = logging.getLogger("senders.media_sender")
+
+
+def _has_format(item: MediaContent, as_document: bool) -> bool:
+    return bool(item.telegram_document_file_id if as_document else item.telegram_file_id)
 
 
 class MediaCache:
@@ -23,7 +28,7 @@ class MediaCache:
         self._dump_lock = asyncio.Lock()
 
     async def dump(
-        self, bot: Bot, content: List[MediaContent]
+        self, bot: Bot, content: List[MediaContent], as_document: bool = False
     ) -> bool:
         validate_media_items(content)
         dump_channel_id = Config.instance().DUMP_CHANNEL_ID
@@ -36,6 +41,14 @@ class MediaCache:
                     continue
 
                 try:
+                    if item.type == MediaType.VIDEO:
+                        if not _has_format(item, as_document):
+                            await self._upload_video(
+                                bot, item, get_input_media(item, as_document), as_document
+                            )
+                            await asyncio.sleep(0.5)
+                        continue
+
                     media_standard = get_input_media(item, as_document=False)
                     media_document = get_input_media(item, as_document=True)
                     thumb = get_thumb(item.cover)
@@ -52,26 +65,6 @@ class MediaCache:
                             )
                             if msg.photo:
                                 item.telegram_file_id = msg.photo[-1].file_id
-                            elif msg.document:
-                                item.telegram_document_file_id = msg.document.file_id
-
-                        elif item.type == MediaType.VIDEO:
-                            msg = await self._telegram.safe_send(
-                                bot,
-                                "send_video",
-                                chat_id=dump_channel_id,
-                                video=media_standard,
-                                thumbnail=thumb,
-                                width=item.width,
-                                height=item.height,
-                                duration=item.duration,
-                                disable_notification=True,
-                                supports_streaming=True,
-                            )
-                            if msg.video:
-                                item.telegram_file_id = msg.video.file_id
-                                if msg.video.thumbnail:
-                                    item.cover_file_id = msg.video.thumbnail.file_id
                             elif msg.document:
                                 item.telegram_document_file_id = msg.document.file_id
 
@@ -158,6 +151,56 @@ class MediaCache:
                     return False
 
         return True
+
+    async def _upload_video(self, bot: Bot, item: MediaContent, media, as_document: bool) -> None:
+        """Telegram stores bot videos untouched, so one upload in the wanted format is enough."""
+        common = {
+            "chat_id": Config.instance().DUMP_CHANNEL_ID,
+            "thumbnail": get_thumb(item.cover),
+            "disable_notification": True,
+        }
+        if as_document:
+            msg = await self._telegram.safe_send(
+                bot, "send_document", document=media, disable_content_type_detection=True, **common
+            )
+        else:
+            msg = await self._telegram.safe_send(
+                bot, "send_video", video=media, width=item.width, height=item.height,
+                duration=item.duration, supports_streaming=True, **common,
+            )
+        sent = msg.video or msg.document
+        if msg.video:
+            item.telegram_file_id = sent.file_id
+        elif sent:
+            item.telegram_document_file_id = sent.file_id
+        if sent and sent.thumbnail and not item.cover_file_id:
+            item.cover_file_id = sent.thumbnail.file_id
+
+    async def restore(self, bot: Bot, content: List[MediaContent], as_document: bool) -> bool:
+        """Re-upload cached videos that exist in Telegram only in the other format.
+
+        A file_id cannot change its type, so the file itself is taken back from Telegram.
+        Returns False if some video could not be converted.
+        """
+        try:
+            for item in content:
+                other = item.telegram_file_id if as_document else item.telegram_document_file_id
+                if item.type != MediaType.VIDEO or _has_format(item, as_document) or not other:
+                    continue
+                if media_files._IS_LOCAL_API:
+                    # The API server has the file on its own disk: nothing passes through the bot.
+                    file = await self._telegram.safe_send(bot, "get_file", file_id=other)
+                    media = f"file://{file.file_path}"
+                else:
+                    data = await bot.download(other, timeout=600)
+                    media = types.BufferedInputFile(data.read(), "video.mp4")
+                await self._upload_video(bot, item, media, as_document)
+                if not _has_format(item, as_document):
+                    return False
+            return True
+        except Exception as e:
+            logger.warning(f"Can't convert cached video: {e}")
+            return False
 
     async def save(
         self,

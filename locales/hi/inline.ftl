@@ -3,10 +3,11 @@ inline-url-received = तुम्हारा लिंक मिल गया,
     { $url }
 inline-download-title = Charlotte से डाउनलोड करो
 inline-download-desc = अरे, थोड़ा बड़ा है! इसी चैट में डाउनलोड करने के लिए टैप करो।
-inline-download-msg = मुझे { $service } पर कुछ मिला है!
+inline-download-msg = ⏳ { $service } से डाउनलोड हो रहा है, थोड़ा रुको…
+inline-dm-msg = इसे मैं सिर्फ़ प्राइवेट चैट में भेज सकती हूँ। नीचे का बटन दबाओ।
 
     फ़ाइल लेने के लिए नीचे का बटन दबाकर मेरी चैट में आ जाओ:
-inline-download-btn = 📥 फ़ाइल लो
+inline-download-btn = 📥 प्राइवेट चैट में खोलो
 
 inline-hint-saves-title = मेरी मीडिया लाइब्रेरी
 inline-hint-saves-desc = सेव किए गए मीडिया का नाम लिखो (जैसे: बिल्लियाँ, मीम...)
