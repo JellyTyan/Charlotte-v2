@@ -286,6 +286,16 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.message.answer.await_args.args[0], "download-stats{'success': 1, 'failed': 3}")
         manager.download_scope.assert_called_once_with(1)
 
+    async def test_playlist_titles_are_escaped(self):
+        metadata = album({**TRACK, 'title': 'iro ha <Gensoumangekyou OP>'}, TRACK)
+        metadata.update(title='A <3', author='B & C', description='<a href="spotify:x">Rock</a> &amp; <roll')
+        callback = AsyncMock(side_effect=[BotError(ErrorCode.NOT_FOUND), True])
+        await self.dispatch(metadata, callback)
+        self.assertEqual(callback.await_count, 2)
+        caption = self.message.answer_photo.await_args.kwargs['caption']
+        self.assertIn('A &lt;3 by B &amp; C\n<i>Rock &amp; &lt;roll</i>', caption)
+        self.assertIn('iro ha &lt;Gensoumangekyou OP&gt;', self.message.answer.await_args_list[0].args[0])
+
     async def test_playlist_cancellation_does_not_send_summary(self):
         manager.is_cancelled.side_effect = [False, True]
         callback = AsyncMock(return_value=True)

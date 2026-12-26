@@ -65,7 +65,7 @@ services:
       timeout: 3s
       retries: 12
   # Charlotte Engine downloads everything. It has no internet access of its own:
-  # all traffic leaves through the gateway (direct IPv4 or a WireGuard tunnel).
+  # all traffic leaves through the gateway (direct IPv4, WireGuard or WARP).
   engine:
     image: ${ENGINE_IMAGE:-ghcr.io/jellytyan/charlotte-engine:latest}
     restart: unless-stopped
@@ -135,7 +135,7 @@ services:
       retries: 12
   gateway:
     image: ${EGRESS_IMAGE:-ghcr.io/jellytyan/charlotte-egress:latest}
-    depends_on: [wg-1, wg-2, wg-3]
+    depends_on: [wg-1, warp]
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
@@ -144,9 +144,11 @@ services:
     - ./engine/gateway.json:/etc/charlotte-egress/gateway.json:ro
     secrets: [gateway_token]
     networks:
-    - engine-net
-    - tunnel-net
-    - egress-wan
+      engine-net: {}
+      tunnel-net: {}
+      egress-wan: {}
+      warp-net:
+        ipv4_address: 172.30.82.2
     healthcheck:
       test: [CMD, /gateway, -healthcheck]
       interval: 10s
@@ -154,7 +156,7 @@ services:
       retries: 3
       start_period: 5s
     logging: *id001
-  wg-1: &tunnel
+  wg-1:
     image: ${WIREPROXY_IMAGE:-ghcr.io/jellytyan/charlotte-egress-wireproxy:latest}
     restart: unless-stopped
     read_only: true
@@ -167,16 +169,37 @@ services:
     - tunnel-net
     - egress-wan
     logging: *id001
-  wg-2:
-    <<: *tunnel
-    secrets:
-    - source: wireguard_2
-      target: wireguard_config
-  wg-3:
-    <<: *tunnel
-    secrets:
-    - source: wireguard_3
-      target: wireguard_config
+  # Cloudflare WARP, the official client. Its license forbids publishing the image,
+  # so it is built on the server from the egress-gateway repository, see docs/deploy.md.
+  # It serves only the gateway's fixed address on warp-net.
+  warp:
+    image: ${WARP_IMAGE:-egress-warp-agent:2026.9.3927.0}
+    pull_policy: never
+    init: true
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun:/dev/net/tun]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1536m
+    stop_grace_period: 30s
+    environment:
+      WARP_BIND_IP: 172.30.82.3
+      WARP_GATEWAY_IP: 172.30.82.2
+      WARP_FAMILIES: v4
+      XDG_DATA_HOME: /var/lib/cloudflare-warp # keep the accepted terms next to the registration
+    volumes:
+    - warp-state:/var/lib/cloudflare-warp
+    networks:
+      egress-wan: {}
+      warp-net:
+        ipv4_address: 172.30.82.3
+    healthcheck:
+      test: [CMD, curl, -fsS, --noproxy, '*', --max-time, '3', 'http://127.0.0.1:9090/healthz']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging: *id001
   bgutil:
     image: ${BGUTIL_IMAGE:-ghcr.io/jellytyan/charlotte-engine-bgutil:latest}
     init: true
@@ -422,6 +445,11 @@ networks:
     internal: true
   bgutil-net:
     internal: true
+  warp-net:
+    internal: true
+    ipam:
+      config:
+      - subnet: 172.30.82.0/28
   egress-wan:
     enable_ipv6: true # some tunnel servers have only an IPv6 endpoint
 secrets:
@@ -429,10 +457,6 @@ secrets:
     file: ./secrets/gateway_token
   wireguard_1:
     file: ./secrets/wireguard-1.conf
-  wireguard_2:
-    file: ./secrets/wireguard-2.conf
-  wireguard_3:
-    file: ./secrets/wireguard-3.conf
   pg_metrics_password:
     file: ${PG_METRICS_PASSWORD_FILE:-../charlotte-monitoring-secrets/pg-metrics-password}
   alert_bot_token:
@@ -442,6 +466,10 @@ secrets:
 volumes:
   redis-data: {}
   engine-queue: {}
+  # The WARP registration. Never run two containers on it.
+  warp-state:
+    name: ${WARP_STATE_VOLUME:-egress_warp-v4-official-state}
+    external: true
   # Keep this name: it holds the production database.
   postgres-data:
     name: ${POSTGRES_VOLUME_NAME:-${COMPOSE_PROJECT_NAME}_postgres-data}

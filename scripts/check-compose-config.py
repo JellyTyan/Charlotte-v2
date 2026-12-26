@@ -22,19 +22,26 @@ def check(condition, message):
 def main():
     dev = config("--env-file", ".env.dev", "-p", "charlotte-dev", "-f", "compose.yml", "-f", "compose.dev.yml")
     prod = config("--env-file", ".env", "-p", "charlotte-prod-check", "--profile", "monitoring")
-    check(set(dev["services"]) == {"charlotte", "redis", "postgres", "migrations", "engine", "engine-queue", "storage-init", "gateway", "wg-1", "wg-2", "bgutil"}, "Unexpected dev services")
+    check(set(dev["services"]) == {"charlotte", "redis", "postgres", "migrations", "engine", "engine-queue", "storage-init", "gateway", "wg-1", "bgutil"}, "Unexpected dev services")
     for model in (dev, prod):
         services = model["services"]
         internal = {name for name, net in model["networks"].items() if net.get("internal")}
         for name in ("engine", "engine-queue", "bgutil"):
             check(set(services[name]["networks"]) <= internal, f"{name} can bypass the gateway")
         check("charlotte-net" not in services["gateway"]["networks"], "Gateway reachable from the bot's own services")
-        for name in ("charlotte", "engine", "gateway", "wg-1", "wg-2", "bgutil", *({"wg-3"} & set(services))):
+        for name in ("charlotte", "engine", "gateway", "wg-1", "bgutil"):
             check(services[name].get("read_only") and not services[name].get("ports"), f"{name} is writable or published")
         env = services["charlotte"]["environment"]
         check(env["MEDIA_CORE_URL"] == "http://engine:8080/media", "Bot does not use the engine")
         check(env["LOSSLESS_CORE_URL"] == "http://engine:8080/lossless", "Bot does not use the engine for music")
-    check("wg-3" in prod["services"], "Third tunnel is missing")
+    warp = prod["services"]["warp"]
+    check(warp["pull_policy"] == "never" and not warp.get("ports"), "WARP image can be pulled or is published")
+    peer = prod["services"]["gateway"]["networks"]["warp-net"]["ipv4_address"]
+    check(warp["environment"]["WARP_GATEWAY_IP"] == peer, "WARP does not admit the gateway")
+    providers = {p["id"]: p for p in json.loads((ROOT / "engine/gateway.json").read_text())["providers"]}
+    check(providers["warp"]["endpoint"] == warp["networks"]["warp-net"]["ipv4_address"] + ":1080", "Gateway has a wrong WARP address")
+    routes = json.loads((ROOT / "engine/engine.json").read_text())["egress"]["resolve_providers"].values()
+    check({p for r in routes for p in ([r] if isinstance(r, str) else r)} <= set(providers), "Route to an unknown provider")
     default = config("--env-file", ".env", "-p", "charlotte-prod-check", "--profile", "none")
     check({"telegram-bot-api", "pg_backup"} <= set(default["services"]), "Production services are optional")
     check(not {"loki", "alloy", "grafana", "prometheus"} & set(default["services"]), "Monitoring starts by default")

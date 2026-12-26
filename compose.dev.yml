@@ -58,18 +58,12 @@ services:
   wg-1:
     volumes: !override ["wg-1:/etc/wireproxy:ro"]
     secrets: !reset []
-  wg-2:
-    volumes: !override ["wg-2:/etc/wireproxy:ro"]
-    secrets: !reset []
-  # Local tests have two tunnels at most.
-  wg-3:
+  # Its image and registration exist only on the server.
+  warp:
     profiles: [production-only]
   gateway:
-    depends_on: !override [wg-1, wg-2]
+    depends_on: !override [wg-1]
 volumes:
   wg-1:
     name: charlotte-dev-wg-1
-    external: true
-  wg-2:
-    name: charlotte-dev-wg-2
     external: true

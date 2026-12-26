@@ -1,6 +1,8 @@
 """Shared metadata request and sequential album/playlist orchestration."""
 from collections.abc import Awaitable, Callable
+import html
 import logging
+import re
 
 import httpx
 from aiogram.enums import ParseMode
@@ -15,9 +17,10 @@ from models.service_list import Services
 from models.settings import ChatSettingsJson, UserSettingsJson
 from tasks.task_manager import DownloadQueueFull, task_manager
 from utils import handle_lossless_response
+from utils.text_utils import escape_html
 
 
-METADATA_TIMEOUT = 45.0  # the engine answers within 30 s or not at all
+METADATA_TIMEOUT = httpx.Timeout(330.0, connect=10.0)  # the engine reads a long playlist for up to 5 minutes
 MAX_INTERNAL_ERRORS = 3  # in a row: the service or the engine is down, not one track
 
 
@@ -70,9 +73,11 @@ async def dispatch_music(
             service=service,
         )
 
-    text = f"{metadata['title']} by {metadata['author']}\n"
+    text = f"{escape_html(metadata['title'])} by {escape_html(metadata['author'])}\n"
     if metadata.get("description"):
-        text += f"<i>{metadata['description']}</i>\n"
+        # Spotify sends HTML here, the others plain text.
+        description = html.unescape(re.sub(r"</?[a-zA-Z][^>]*>", "", metadata["description"]))
+        text += f"<i>{escape_html(description)}</i>\n"
     text += i18n.get("total-tracks", count=metadata["track_count"]) + "\n"
     if metadata.get("release_date"):
         text += i18n.get("release-date", date=metadata["release_date"]) + "\n"
@@ -109,14 +114,14 @@ async def dispatch_music(
                     raise
                 logger.warning(f"Skipping track '{track_meta.get('title')}'")
                 await report_error(e, bot=message.bot, message=message, user_id=user_id, service=service, notify=False)
-                await message.answer(i18n.get("skipped-track", title=track_meta.get("title")))
+                await message.answer(i18n.get("skipped-track", title=escape_html(track_meta.get("title"))))
                 failed_count += 1
             except Exception as e:
                 # SoundCloud historically propagates unexpected exceptions.
                 if not skip_unexpected_errors:
                     raise
                 await report_error(e, bot=message.bot, message=message, user_id=user_id, service=service, notify=False)
-                await message.answer(i18n.get("skipped-track", title=track_meta.get("title")))
+                await message.answer(i18n.get("skipped-track", title=escape_html(track_meta.get("title"))))
                 failed_count += 1
 
     if failed_count == 0:

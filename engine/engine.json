@@ -7,14 +7,11 @@
     "resolve_providers": {
       "youtube": [
         "wg-1",
-        "wg-2",
-        "wg-3",
-        "direct-v4"
+        "warp"
       ],
       "instagram": [
-        "wg-1",
-        "wg-2",
-        "wg-3"
+        "warp",
+        "wg-1"
       ],
       "twitter": "direct-v4",
       "tiktok": "direct-v4",
