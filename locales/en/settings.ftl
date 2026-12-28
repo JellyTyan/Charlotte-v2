@@ -56,7 +56,7 @@ desc-auto-caption = I'll automatically check and add descriptions to media.
 desc-auto-translate-titles = Translate video descriptions into your language.
 desc-allow-playlists = Download whole playlists — careful with this one.
 desc-allow-nsfw = Allow NSFW content in this chat.
-desc-lossless-mode = I'll try to find a Hi-Res version of the track. No guarantees, though.
+desc-lossless-mode = I'll try to find a lossless version of the track. No guarantees, though.
 
 setting-status-changed = { $is_enabled ->
     [true] Enabled *{ $setting_name }*!
@@ -89,8 +89,8 @@ btn-configure-services = ⚙️ Service settings
 settings-select-service = Choose a service to configure:
 settings-service-title = **{ $name } Settings**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 No quality loss (LOSSLESS)
+    *[false] ⚪ No quality loss (LOSSLESS)
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 Service
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = Allow sending you news and updates.
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 Bot signature 🧡
+    *[false] ⚪ Bot signature 🧡
 }
-desc-bot-sign = Add "Charlotte 🧡" watermark to media. Disabling is completely free.
+desc-bot-sign = Add a "Charlotte 🧡" signature to media. Disabling is completely free.
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 Tips
+    *[false] ⚪ Tips
+}
+desc-tips = Now and then show a short tip about what I can do after a download. It disappears by itself in a minute.
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 Links in text
@@ -140,10 +146,10 @@ desc-experimental-features =
     Experimental features work only in recent official Telegram apps and might behave unpredictably in older or third-party clients.
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 Ephemeral messages
-    *[false] ⚪ Ephemeral messages
+    [true] 🟢 Only visible to you
+    *[false] ⚪ Only visible to you
 }
-desc-ephemeral-messages = Send service notifications in groups as ephemeral messages visible only to you. When off, I send regular auto-deleting messages.
+desc-ephemeral-messages = Service messages in groups are shown only to you. When off, I send regular auto-deleting messages.
 
 btn-chat-banned-users = 🚫 Ban list
 desc-chat-banned-users = Manage users banned from using the bot in this chat.

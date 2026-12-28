@@ -98,17 +98,18 @@ def load_senders():
                    safe_truncate_html=lambda text, limit: text[:limit])
     cache = module('storage.cache.redis_client', redis_client=None, cache_set=AsyncMock())
     db_media = module('storage.db.repositories.media', get_media_cache=AsyncMock(return_value=None),
-                      upsert_media_cache=AsyncMock())
+                      upsert_media_cache=AsyncMock(), delete_media_cache=AsyncMock())
     db_settings = module('storage.db.repositories.settings', get_user_settings=AsyncMock(),
                          get_chat_settings=AsyncMock())
     paths = load('stage42_paths', 'utils/media_paths.py', {})
     names = ('captions', 'media_content', 'media_files', 'retry', 'telegram_sender',
-             'media_cache', 'dm_fallback', 'delivery_events', 'media_sender')
+             'media_cache', 'dump_queue', 'dm_fallback', 'delivery_events', 'media_sender')
     replacements = {
         'senders': module('senders', __path__=[str(ROOT / 'senders')]),
         **{'senders.' + name: None for name in names},
         'aiogram': module('aiogram', types=types, Bot=object),
         'aiogram.exceptions': module('aiogram.exceptions', TelegramBadRequest=BadRequest,
+                                     TelegramForbiddenError=type('Forbidden', (ApiError,), {}),
                                      TelegramRetryAfter=RetryAfter, TelegramAPIError=ApiError,
                                      TelegramEntityTooLarge=type('TooLarge', (ApiError,), {}),
                                      TelegramNetworkError=type('NetworkError', (ApiError,), {})),
@@ -216,6 +217,37 @@ class TelegramTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((first.type, second.type, second.media), ('photo', 'document', 'raw'))
         self.assertEqual(first.caption, second.caption)
 
+    async def test_only_the_refused_photo_becomes_a_file(self):
+        sender = m.telegram_sender.TelegramSender(Action)
+        photos = [MediaContent(MediaType.PHOTO, content=str(i).encode(), filename=f'{i}.jpg') for i in range(3)]
+        bot = NS(send_document=AsyncMock(side_effect=[sent('document', f'd{i}') for i in range(3)]),
+                 send_photo=AsyncMock(side_effect=[sent(file_id='p0'), BadRequest('PHOTO_INVALID_DIMENSIONS'), sent(file_id='p2')]))
+        settings = UserSettingsJson()
+        settings.services.tiktok.caption = True
+
+        async def answer(media, **kwargs):
+            if media[0].type == 'photo' and any(getattr(x.media, 'data', None) == b'1' for x in media):
+                raise BadRequest('failed to send message #2 with the error message "PHOTO_INVALID_DIMENSIONS"')
+            return [sent(x.type, f'{x.type}-{i}') for i, x in enumerate(media)]
+
+        async def albums():
+            send = AsyncMock(side_effect=answer)
+            result = await sender.send_media_group(NS(bot=object(), chat=NS(id=1), answer_media_group=send),
+                                                   photos, 'text', settings, 'tiktok', False)
+            self.assertEqual(len(result), 3)
+            return [([x.type for x in c.kwargs['media']], c.kwargs['media'][0].caption) for c in send.await_args_list]
+
+        # no cache channel: the refusal comes from the album itself
+        delivered = [(['photo', 'photo'], 'text'), (['document'], None)]
+        self.assertEqual(await albums(), [(['photo'] * 3, 'text'), *delivered])
+        # with the channel the photo is known to be refused before the album is sent
+        for photo in photos:
+            photo.telegram_file_id = photo.telegram_document_file_id = None
+        self.assertTrue(await m.media_cache.MediaCache(sender).dump(bot, photos))
+        self.assertEqual([(p.telegram_file_id, p.telegram_document_file_id) for p in photos],
+                         [('p0', None), (None, 'd0'), ('p2', None)])
+        self.assertEqual(await albums(), delivered)
+
     async def test_audio_cover_and_notifications(self):
         sender = m.telegram_sender.TelegramSender(Action)
         settings = UserSettingsJson()
@@ -242,17 +274,20 @@ class TelegramTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((dto.telegram_file_id, dto.telegram_document_file_id, dto.data.cover),
                          ('old-photo', 'new-raw', 'old-cover'))
 
-    async def test_dump_channel_uploads_both_file_variants(self):
+    async def test_dump_channel_uploads_only_the_wanted_format(self):
         cache = m.media_cache.MediaCache(m.telegram_sender.TelegramSender(Action))
         item = MediaContent(MediaType.PHOTO, content=b'photo', filename='a.jpg')
+        original = MediaContent(MediaType.PHOTO, content=b'photo', filename='a.jpg')
         bot = NS(send_photo=AsyncMock(return_value=sent('photo', 'p')),
                  send_document=AsyncMock(return_value=sent('document', 'd')))
-        with patch.object(m.media_cache.asyncio, 'sleep', AsyncMock()) as sleep:
-            self.assertTrue(await cache.dump(bot, [item]))
-        self.assertEqual((item.telegram_file_id, item.telegram_document_file_id), ('p', 'd'))
+        self.assertTrue(await cache.dump(bot, [item]))
+        bot.send_document.assert_not_awaited()
+        self.assertTrue(await cache.dump(bot, [original], as_document=True))
+        bot.send_photo.assert_awaited_once()
+        self.assertEqual((item.telegram_file_id, item.telegram_document_file_id), ('p', None))
+        self.assertEqual((original.telegram_file_id, original.telegram_document_file_id), (None, 'd'))
         self.assertEqual(bot.send_photo.await_args.kwargs['chat_id'], -100)
         self.assertTrue(bot.send_document.await_args.kwargs['disable_content_type_detection'])
-        self.assertEqual(sleep.await_count, 2)
 
     async def test_gif_raw_path_and_caption(self):
         sender = m.telegram_sender.TelegramSender(Action)
@@ -302,6 +337,8 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.sender = m.media_sender.MediaSender()
         self.sender._cache.dump = AsyncMock(return_value=True)
         self.sender._cache.save = AsyncMock()
+        self.sender._cache.keep_covers = AsyncMock()
+        self.push = self.enterContext(patch.object(m.media_sender.dump_queue, 'push', AsyncMock()))
         self.sender._telegram.send_media_group = AsyncMock(return_value=[sent()])
         self.sender._files.cleanup = AsyncMock()
         self.message = NS(bot=object(), chat=NS(id=42), from_user=NS(id=42), text='url')
@@ -322,6 +359,7 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         session = NS(commit=AsyncMock(side_effect=track('commit')))
         self.sender._cache.dump.side_effect = track('dump', True)
         self.sender._cache.save.side_effect = track('cache')
+        self.push.side_effect = track('queue')
         self.sender._telegram.send_media_group.side_effect = track('send', [sent()])
         self.history.side_effect = track('history')
         self.reaction.side_effect = track('reaction')
@@ -330,8 +368,9 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(m.media_sender, 'get_user_settings', AsyncMock(side_effect=track('settings', UserSettingsJson()))):
             await self.sender.send(self.message, self.items, service='instagram', cache_key='key',
                                    db_session=session, on_delivered=track('paid'))
-        self.assertEqual(order, ['settings', 'commit', 'dump', 'cache', 'commit', 'send', 'paid',
-                                 'history', 'reaction', 'stats', 'cleanup'])
+        self.assertEqual(order, ['settings', 'commit', 'commit', 'send', 'paid',
+                                 'history', 'reaction', 'cache', 'queue', 'stats', 'cleanup'])
+        self.push.assert_awaited_once_with('key', [('photo', 'cached')])
         self.assertEqual(self.observe.call_args.kwargs, {'service': 'Instagram', 'outcome': 'delivered'})
 
     async def test_partial_paid_delivery_does_not_finalize(self):
@@ -348,6 +387,7 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
     async def test_dm_fallback_is_not_paid_delivery(self):
         self.sender._telegram.send_media_group.side_effect = BadRequest('not enough rights')
         await self.sender.send(self.message, self.items)
+        self.sender._cache.dump.assert_awaited_once()  # nothing else gives the DM link its file_ids
         self.dm.assert_awaited_once()
         self.history.assert_not_awaited()
         self.assertEqual(self.observe.call_args.kwargs['outcome'], 'deferred_dm')
@@ -366,19 +406,21 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.sender._files.cleanup.assert_awaited_once()
         self.assertEqual(self.observe.call_args.kwargs['outcome'], 'cancelled')
 
-    async def test_failed_dump_saves_cache_after_send(self):
-        self.sender._cache.dump.return_value = False
-        order = []
-        async def send(*args):
-            order.append('send')
-            return [sent()]
-        async def cache(*args):
-            order.append('cache')
-        self.sender._telegram.send_media_group.side_effect = send
-        self.sender._cache.save.side_effect = cache
-        with patch.object(m.media_sender, 'get_user_settings', AsyncMock(return_value=UserSettingsJson())):
-            await self.sender.send(self.message, self.items, service='instagram', db_session=NS(commit=AsyncMock()), cache_key='key')
-        self.assertEqual(order, ['send', 'cache'])
+    async def test_lost_file_is_forgotten_and_downloaded_again(self):
+        self.sender.restore_format = AsyncMock(return_value=True)
+        send = self.sender._telegram.send_media_group
+        args = (self.message, self.items, 'instagram', NS(commit=AsyncMock()), 'key')
+        with patch.object(m.media_sender, 'get_user_settings', AsyncMock(return_value=UserSettingsJson())), \
+             patch.object(m.media_sender, 'delete_media_cache', AsyncMock()) as delete:
+            self.assertTrue(await self.sender.send_cached(*args))
+            self.push.assert_not_awaited()  # it is in the channel already
+            send.side_effect = BotError(ErrorCode.SEND_ERROR, message='Bad Request: wrong file identifier/HTTP URL specified')
+            self.assertFalse(await self.sender.send_cached(*args))
+            delete.assert_awaited_once()
+            send.side_effect = BotError(ErrorCode.SEND_ERROR, message='chat not found')
+            with self.assertRaises(BotError):
+                await self.sender.send_cached(*args)
+            delete.assert_awaited_once()
 
 
 if __name__ == '__main__':

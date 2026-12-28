@@ -56,7 +56,7 @@ desc-auto-caption = मैं खुद जाँचकर मीडिया �
 desc-auto-translate-titles = मैं वीडियो का डिस्क्रिप्शन तुम्हारी भाषा में ट्रांसलेट करूँगी।
 desc-allow-playlists = मैं पूरी प्लेलिस्ट डाउनलोड करूँगी, इस फ़ीचर को ध्यान से इस्तेमाल करना।
 desc-allow-nsfw = इस चैट में NSFW कंटेंट की इजाज़त दो।
-desc-lossless-mode = मैं गाने का Hi-Res वर्ज़न ढूँढ़ने की कोशिश करूँगी। मिलने की गारंटी नहीं है।
+desc-lossless-mode = मैं गाने का lossless वर्ज़न ढूँढ़ने की कोशिश करूँगी। मिलने की गारंटी नहीं है।
 
 setting-status-changed = { $is_enabled ->
     [true] *{ $setting_name }* चालू कर दिया!
@@ -89,8 +89,8 @@ btn-configure-services = ⚙️ सर्विस की सेटिंग्�
 settings-select-service = जिस सर्विस की सेटिंग्स बदलनी हैं, उसे चुनो:
 settings-service-title = **{ $name } की सेटिंग्स**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 बिना क्वालिटी घटे (LOSSLESS)
+    *[false] ⚪ बिना क्वालिटी घटे (LOSSLESS)
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 सर्विस
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = मुझे तुम्हें खबरें और अपडेट भेजने की इजाज़त दो।
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 बॉट सिग्नेचर 🧡
+    *[false] ⚪ बॉट सिग्नेचर 🧡
 }
 desc-bot-sign = मीडिया के साथ “Charlotte 🧡” सिग्नेचर जोड़ना। इसे मुफ़्त में बंद कर सकते हो।
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 सुझाव
+    *[false] ⚪ सुझाव
+}
+desc-tips = कभी-कभी डाउनलोड के बाद एक छोटा सुझाव दिखाओ कि मैं क्या-क्या कर सकती हूँ। वह एक मिनट में अपने आप हट जाता है।
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 मैसेज में लिंक
@@ -140,8 +146,8 @@ desc-experimental-features =
     ये नए प्रयोगात्मक फ़ीचर सिर्फ़ Telegram के नए आधिकारिक ऐप में काम करते हैं। पुराने या थर्ड-पार्टी ऐप में शायद ठीक से काम न करें।
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 अस्थायी मैसेज
-    *[false] ⚪ अस्थायी मैसेज
+    [true] 🟢 सिर्फ़ तुम्हें दिखेगा
+    *[false] ⚪ सिर्फ़ तुम्हें दिखेगा
 }
 desc-ephemeral-messages = ग्रुप में काम से जुड़े मैसेज अस्थायी रूप में भेजूँगी, जो सिर्फ़ तुम्हें दिखेंगे। इसे बंद करने पर ऐसे सामान्य मैसेज भेजूँगी जो अपने आप डिलीट हो जाते हैं।
 

@@ -1,5 +1,6 @@
 """Telegram delivery of media groups, audio and animations."""
 import logging
+import re
 from typing import List, Optional, Union
 
 from aiogram import types
@@ -25,6 +26,28 @@ logger = logging.getLogger("senders.media_sender")
 def wants_document(settings, service: Optional[str], content: List[MediaContent]) -> bool:
     service_settings = getattr(settings.services, service, None) if service else None
     return bool(getattr(service_settings, "raw", False)) or any(item.as_document for item in content)
+
+
+def photo_refused(error: Exception) -> bool:
+    """Telegram can't show the image as a photo: broken, too large or too long. A file still works."""
+    return any(reason in str(error) for reason in ("IMAGE_PROCESS_FAILED", "PHOTO_INVALID_DIMENSIONS"))
+
+
+def _only_file(item: MediaContent) -> bool:
+    """Already refused as a photo: the cache channel has it only as a file."""
+    return item.type == MediaType.PHOTO and not item.telegram_file_id and bool(item.telegram_document_file_id)
+
+
+def _only_photo(item: MediaContent) -> bool:
+    """The original is not at hand (a DM link from a group): a compressed photo is better than an error."""
+    return item.type == MediaType.PHOTO and not (item.telegram_document_file_id or item.path or item.content)
+
+
+def _refused_items(error: Exception, items: List[MediaContent]) -> List[MediaContent]:
+    number = re.search(r"message #(\d+)", str(error))
+    if number and 0 < int(number[1]) <= len(items):
+        return [items[int(number[1]) - 1]]
+    return [item for item in items if item.type == MediaType.PHOTO] or items
 
 
 class TelegramSender:
@@ -57,19 +80,27 @@ class TelegramSender:
         service_settings = (
             getattr(settings.services, service, None) if service else None
         )
-        send_as_raw = wants_document(settings, service, content)
+        final_caption = safe_truncate_html(
+            await build_visual_caption(caption, service_settings, settings, show_ad) or "", 1024
+        )
 
-        for i in range(0, len(content), 10):
-            group_items = content[i : i + 10]
+        # Telegram doesn't mix files with photos in one album: refused photos go last, on their own
+        as_document = wants_document(settings, service, content)
+        as_files = [c for c in content if (not _only_photo(c) if as_document else _only_file(c))]
+        as_media = [c for c in content if not any(c is f for f in as_files)]
+        queue = [
+            (items[i : i + 10], as_document)
+            for items, as_document in ((as_media, False), (as_files, True))
+            for i in range(0, len(items), 10)
+        ]
+
+        while queue:
+            group_items, send_as_raw = queue.pop(0)
             media_group = MediaGroupBuilder()
 
-            # Обработка подписи и перевода (только для первого элемента)
-            final_caption = ""
-            if i == 0:
-                final_caption = await build_visual_caption(caption, service_settings, settings, show_ad)
-
-                if final_caption:
-                    media_group.caption = safe_truncate_html(final_caption, 1024)
+            # Подпись только у первого элемента
+            if not all_sent and final_caption:
+                media_group.caption = final_caption
 
             # Сборка альбома
             for item in group_items:
@@ -77,7 +108,7 @@ class TelegramSender:
                 media_input = get_input_media(item, as_document=send_as_raw)
 
                 if send_as_raw:
-                    media_group.add_document(media=media_input)
+                    media_group.add_document(media=media_input, disable_content_type_detection=True)
                 elif item.type == MediaType.PHOTO:
                     media_group.add_photo(
                         media=media_input, has_spoiler=item.is_blurred
@@ -126,28 +157,14 @@ class TelegramSender:
                     is_logged=True,
                 ) from None
             except Exception as e:
-                # Telegram rejects the image as a photo (broken, or too long/large) -> fallback to documents
-                if any(err in str(e) for err in ("IMAGE_PROCESS_FAILED", "PHOTO_INVALID_DIMENSIONS")) and not send_as_raw:
-                    logger.warning(f"{e} in media group, retrying as documents")
-                    raw_group = MediaGroupBuilder()
-                    if i == 0 and final_caption:
-                        raw_group.caption = safe_truncate_html(final_caption, 1024)
-                    for item in group_items:
-                        media_input = get_input_media(item, as_document=True)
-                        raw_group.add_document(media=media_input)
-                    try:
-                        async with self._chat_action_sender(bot=message.bot, chat_id=message.chat.id, action="upload_document"):
-                            sent_messages = await self.safe_send(
-                                message,
-                                "answer_media_group",
-                                media=raw_group.build(),
-                                disable_notification=skip_notification or not settings.profile.notifications,
-                            )
-                        if isinstance(sent_messages, list):
-                            all_sent.extend(sent_messages)
-                            continue
-                    except Exception as raw_e:
-                        e = raw_e
+                if photo_refused(e) and not send_as_raw:
+                    refused = _refused_items(e, group_items)
+                    logger.warning(f"{e} in media group, sending {len(refused)} of {len(group_items)} as documents")
+                    accepted = [c for c in group_items if not any(c is f for f in refused)]
+                    if accepted:
+                        queue.insert(0, (accepted, False))
+                    queue.append((refused, True))
+                    continue
 
                 from core.error_handler import _is_ignorable_tg_error
                 if _is_ignorable_tg_error(e):
@@ -266,6 +283,7 @@ class TelegramSender:
         }
         if send_as_raw:
             kwargs["document"] = media_input
+            kwargs["disable_content_type_detection"] = True
             kwargs["thumbnail"] = get_thumb(gif.cover) if not gif.telegram_document_file_id else None
         else:
             kwargs["animation"] = media_input

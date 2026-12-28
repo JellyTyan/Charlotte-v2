@@ -1,7 +1,7 @@
 msg-hello =
     안녕, { $name }! 만나서 반가워 👋
-    궁금한 게 있으면 _/help_를 입력해 봐.
-    @charlottesbasement에도 놀러 와. 거기서 소식이랑 소소한 이야기들을 나누고 있어.
+    궁금한 게 있으면 _/help_ 명령을 입력해 봐.
+    @charlottesbasement 채널에도 놀러 와. 거기서 소식이랑 소소한 이야기들을 나누고 있어.
 
 msg-help =
     내가 할 수 있는 일이야:
@@ -30,18 +30,14 @@ msg-help =
       • Instagram (Reels와 게시물)
       • Twitter / X (영상과 이미지)
       • Reddit (게시물의 모든 미디어)
-      • BlueSky, Twitch, NicoVideo
 
     <b>아트:</b>
       • Pixiv
       • Pinterest
     </blockquote>
 
-    🔍 <b>인라인 모드 (아무 채팅에서나 사용 가능):</b>
-      • <code>@{ $bot_username } &lt;검색어&gt;</code> — 이미지와 밈 검색 (최근 항목은 <code>@{ $bot_username } </code>만 입력해도 돼)
-      • <code>@{ $bot_username } #music &lt;곡 제목&gt;</code> — 음악 검색
-      • <code>@{ $bot_username } #saved &lt;검색어&gt;</code> — 개인 저장 항목 검색
-      • <code>@{ $bot_username } paste</code> — 복사한 미디어 붙여 넣기 (클립보드는 한 시간 동안 유지돼)
+    🔍 <b>아무 채팅에서나 바로:</b>
+    { inline-rules }
     <i>내가 보낸 미디어를 보관함에 저장하려면 <code>/save &lt;이름&gt;</code>으로 답장해 줘.</i>
 
     링크만 보내 줘. 나머지는 내가 할게.
@@ -51,8 +47,8 @@ added-to-queue = 대기열에 넣어 뒀어. 앞에 아직 { $count }개 있어.
 starting-download = 다운로드 시작할게! 🚀
 invalid-callback = 앗, 이 버튼은 이제 안 되네. 미안해.
 url-expired = 링크가 만료됐어. 새 링크 보내 줄래?
-setting-changed = 완료! *{ $setting }* 설정이 이제 { $status } 상태야.
-premium-granted = 와, 무료 프리미엄을 받았네! 원하는 만큼 다운로드해 🎉
+setting-changed = 완료! *{ $setting }*: { $status }
+premium-granted = 와, 무료 후원자 혜택을 받았네! 원하는 만큼 다운로드해 🎉
 
 
 # System & Payment
@@ -67,9 +63,9 @@ payment-invalid-format = 앗, 데이터 형식이 맞지 않아.
 payment-link-expired = 링크가 만료됐어. 다시 해 봐.
 payment-success-download = 후원 고마워! 다운로드 시작할게...
 payment-error-refund = 요청을 처리하지 못했어, 미안해. 결제 금액은 돌려줬어...
-premium-expired = 후원자 프리미엄이 끝났어. 언제든 연장할 수 있어 🌟
+premium-expired = 후원 기간이 끝났어. 언제든 연장할 수 있어 🌟
 bot-ad-disable-alert = 봇 광고를 끄려면 활성화된 후원자 자격이 필요해 (별 100개).
-download-failed-refund = 다운로드하지 못했어, 미안해. 결제 금액은 돌려줬어.
+download-failed-refund = 다운로드하지 못했어, 미안해. 별은 돌려줬어.
 not-your-request = 네 요청이 아니야.
 action-cancelled = 취소했어.
 banned-global = 전체 서비스에서 차단됐어.
@@ -106,10 +102,14 @@ already-downloading = 이미 다운로드 중이야, 조금만 기다려 줘 �
 # Errors
 error-invalid-url = 앗, 이 링크에 문제가 있는 것 같아 🥺
 error-private-content = 미안해, 비공개 콘텐츠라서 접근할 수 없어.
-error-large-file = 파일이 정말 크네... 아직 이렇게 큰 파일은 보낼 수 없어, 미안해 😔
+error-login-required = 로그인해야 볼 수 있는 콘텐츠인데 나는 계정 없이 들어가거든, 미안해.
+error-nsfw-sponsor-only = 18+ 콘텐츠야. 이런 건 후원자에게만 보내고 있어.
+error-nsfw-disabled = 이 채팅에서는 18+ 콘텐츠가 꺼져 있어. /settings 메뉴에서 켤 수 있어.
+error-large-file = 파일이 너무 커. 100 MB까지, 후원자는 1 GB까지 보낼 수 있어 😔
 error-not-allowed = 미안해, 이 채팅의 설정에서 이 기능이 꺼져 있어.
 error-internal = 앗, 내 쪽에서 뭔가 고장 났어... 조금 있다 다시 해 볼래?
 error-not-found = 여기저기 찾아봤는데 이 링크로는 아무것도 못 찾았어. 삭제된 건 아닐까?
+error-track-not-found = 곡은 찾았는데 다운로드할 수 있는 곳이 없어, 미안해 🥺
 error-region-restricted = 미안해, 내 지역에서는 차단된 콘텐츠라 가져올 수 없어.
 error-age-restricted = 18+ 콘텐츠라서 접근할 수 없어, 미안해 🙈
 error-download-canceled = 알겠어, 다운로드를 멈췄어.
@@ -201,7 +201,7 @@ support-success-tip =
 report-reply-required = 문제가 생긴 내 메시지에 <code>/report</code> 명령으로 답장해 줘.
 report-not-bot-message = 이 명령은 내가 보낸 메시지에 답장할 때만 쓸 수 있어 🐾
 report-success = 알려 줘서 고마워! 개발자에게 전달했어. 곧 확인해 볼게 🧡
-error-send-failed = 앗, Telegram에서 이 파일을 받지 못했어. 파일이 손상된 것 같아. 다시 해 볼래?
+error-send-failed = 앗, Telegram에서 이 파일을 받지 않았어. 다시 해 볼래?
 error-no-media-rights = 앗, 여기서는 미디어를 보낼 권한이 없어. 관리자에게 권한을 달라고 부탁해 줘. 그동안은 개인 채팅으로 보내 줄 수 있어.
 btn-get-in-dm = 📩 개인 채팅으로 받기
 dm-expired = 앗, 시간이 너무 지나서 뭐였는지 기억이 안 나. 링크를 다시 보내 줄래?
@@ -215,3 +215,22 @@ status-retrying-access-denied-2 = 접근이 막혔어, 다른 방법을 찾는 �
 status-retrying-rate-limited-1 = 서비스가 기다려 달래. 잠깐 조용히 있다가 다시 해 볼게...
 status-downloading-1 = 다운로드 중이야, 조금 걸릴 거야...
 status-processing-1 = 다운로드했어, 이제 파일을 합치기만 하면 돼...
+
+# Tips after a download, see utils/tips.py
+tip-share = 내가 최근에 보낸 사진과 동영상은 어느 채팅에나 보낼 수 있어. 메시지를 <code>@{ $bot_username }</code> 으로 시작하고 파일을 골라 줘.
+tip-save = 파일을 가까이 두고 싶어? <code>/save 이름</code> 으로 답장하면 나중에 /saves 에서 찾을 수 있어.
+tip-groups = 나를 그룹에 추가할 수 있어. 거기에 링크를 보내면 모두에게 파일을 보내 줄게.
+tip-playlist = 한 곡뿐 아니라 앨범이나 플레이리스트 전체 링크도 보낼 수 있어.
+tip-caption = 게시물에 작성자의 글을 붙이고 번역까지 할 수 있어. /settings 에서 서비스별로 켜 줘.
+tip-raw = X, Pinterest, Pixiv 이미지를 압축 없이 파일로 보낼 수 있어. /settings 에서 켜 줘.
+tip-yt-audio = YouTube에서 소리만 받을 수도 있어. 링크 아래 메뉴에서 오디오를 골라 줘.
+tip-yt-quality = YouTube 영상 화질을 직접 고르고 싶어? /settings 의 YouTube 항목에서 메뉴 모양을 바꿔 봐.
+tip-yt-trim = 스폰서라면 YouTube 영상을 자를 수 있어. /settings 에서 고급 메뉴를 켜 줘.
+tip-lossless = 노래의 무손실 버전을 찾아볼 수 있어. /settings 에서 켜면 되는데, 항상 찾지는 못해.
+tip-covers = 곡 커버를 따로 파일로 보낼 수 있어. /settings 에서 켜 줘.
+tip-cancel = 플레이리스트가 너무 길어? <code>/cancel</code> 로 다운로드를 멈출 수 있어.
+tip-report = 파일에 문제가 있어? <code>/report</code> 로 답장하면 개발자에게 전할게.
+tip-silent = 알림 소리 없이 파일을 보낼 수 있어. /settings 에서 알림을 꺼 줘.
+tips-btn-share = 📤 다른 채팅에 보내기
+tips-btn-off = 🔕 표시 안 함
+tips-off = 팁을 껐어. /settings 에서 다시 켤 수 있어

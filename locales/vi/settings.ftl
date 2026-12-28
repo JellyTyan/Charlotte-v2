@@ -56,7 +56,7 @@ desc-auto-caption = Mình sẽ tự kiểm tra và thêm mô tả cho media.
 desc-auto-translate-titles = Mình sẽ dịch mô tả video sang ngôn ngữ của bạn.
 desc-allow-playlists = Mình sẽ tải cả playlist, nhớ cẩn thận nhé.
 desc-allow-nsfw = Cho phép nội dung NSFW trong chat này.
-desc-lossless-mode = Mình sẽ thử tìm bản Hi-Res của bài hát. Không chắc tìm được đâu nha.
+desc-lossless-mode = Mình sẽ thử tìm bản lossless của bài hát. Không chắc tìm được đâu nha.
 
 setting-status-changed = { $is_enabled ->
     [true] Mình đã bật *{ $setting_name }*!
@@ -89,8 +89,8 @@ btn-configure-services = ⚙️ Cài đặt dịch vụ
 settings-select-service = Chọn dịch vụ muốn cài đặt:
 settings-service-title = **Cài đặt { $name }**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 Không giảm chất lượng (LOSSLESS)
+    *[false] ⚪ Không giảm chất lượng (LOSSLESS)
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 Dịch vụ
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = Cho phép mình gửi tin tức và cập nhật cho bạn.
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 Chữ ký bot 🧡
+    *[false] ⚪ Chữ ký bot 🧡
 }
 desc-bot-sign = Thêm chữ ký “Charlotte 🧡” vào media. Bạn có thể tắt miễn phí.
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 Mẹo
+    *[false] ⚪ Mẹo
+}
+desc-tips = Thỉnh thoảng sau khi tải xong, hiện một mẹo ngắn về những gì mình làm được. Mẹo tự biến mất sau một phút.
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 Link trong tin nhắn
@@ -140,8 +146,8 @@ desc-experimental-features =
     Các tính năng thử nghiệm chỉ hoạt động trong ứng dụng Telegram chính thức phiên bản mới và có thể không ổn định trong bản cũ hoặc ứng dụng bên thứ ba.
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 Tin nhắn tạm thời
-    *[false] ⚪ Tin nhắn tạm thời
+    [true] 🟢 Chỉ mình bạn thấy
+    *[false] ⚪ Chỉ mình bạn thấy
 }
 desc-ephemeral-messages = Gửi tin nhắn hệ thống trong nhóm dưới dạng tin nhắn tạm thời chỉ bạn thấy. Nếu tắt, mình gửi tin nhắn thường có tự động xóa.
 

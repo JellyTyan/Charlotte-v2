@@ -47,7 +47,7 @@ async def scope(user_id):
 manager = NS(run_media_download=AsyncMock(), run_download=AsyncMock(side_effect=legacy_run),
              download_scope=Mock(side_effect=scope), is_cancelled=Mock(return_value=False))
 cache = AsyncMock()
-sender = NS(send=AsyncMock())
+sender = NS(send=AsyncMock(), send_cached=AsyncMock(return_value=True))
 report = AsyncMock()
 user_settings = AsyncMock()
 chat_settings = AsyncMock()
@@ -93,7 +93,7 @@ def album(*items):
 
 class MusicTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        for mock in (cache, sender.send, report, manager.run_media_download, manager.run_download,
+        for mock in (cache, sender.send, sender.send_cached, report, manager.run_media_download, manager.run_download,
                      manager.download_scope, manager.is_cancelled, user_settings, chat_settings, resolve):
             mock.reset_mock(side_effect=True, return_value=True)
         manager.run_download.side_effect = legacy_run
@@ -122,14 +122,13 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
         cache.return_value = CACHED
         self.assertTrue(await self.track('apple_music', True))
         cache.assert_awaited_once_with(self.db, 'ISRC:lossless')
-        kwargs = sender.send.await_args.kwargs
-        content = kwargs['content'][0]
+        _, [content], service, _, cache_key = sender.send_cached.await_args.args
         self.assertEqual((content.telegram_file_id, content.telegram_document_file_id,
                           content.cover_file_id, content.full_cover_file_id, content.title),
                          ('audio', 'document', 'small', 'large', 'Cached'))
-        self.assertEqual(kwargs['service'], 'applemusic')
-        self.assertTrue(kwargs['skip_reaction'])
-        self.assertNotIn('cache_key', kwargs)
+        self.assertEqual((service, cache_key), ('applemusic', 'ISRC:lossless'))
+        self.assertTrue(sender.send_cached.await_args.kwargs['skip_reaction'])
+        sender.send.assert_not_awaited()
         manager.run_media_download.assert_not_awaited()
         self.db.commit.assert_not_awaited()
 
@@ -152,7 +151,7 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
         await self.track('spotify', True)
         self.assertEqual([x.args[1] for x in cache.await_args_list], ['ISRC:lossless', 'ISRC:default'])
         manager.run_media_download.assert_awaited_once()
-        self.assertEqual(sender.send.await_args.kwargs['content'][0].telegram_file_id, 'audio')
+        self.assertEqual(sender.send_cached.await_args.args[1][0].telegram_file_id, 'audio')
 
     async def test_lossless_failure_downloads_standard(self):
         manager.run_media_download.side_effect = [BotError(ErrorCode.INTERNAL_ERROR), RESULT]
@@ -295,6 +294,22 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
         caption = self.message.answer_photo.await_args.kwargs['caption']
         self.assertIn('A &lt;3 by B &amp; C\n<i>Rock &amp; &lt;roll</i>', caption)
         self.assertIn('iro ha &lt;Gensoumangekyou OP&gt;', self.message.answer.await_args_list[0].args[0])
+
+    async def test_skipped_tracks_say_why(self):
+        callback = AsyncMock(side_effect=[BotError(ErrorCode.TRACK_NOT_FOUND), BotError(ErrorCode.REGION_RESTRICTED), RuntimeError])
+        await self.dispatch(album(TRACK, TRACK, TRACK, {}), callback)
+        name = f"{TRACK['artist']} — {TRACK['title']}"
+        self.assertEqual([c.args[0] for c in self.message.answer.await_args_list if 'skipped' in c.args[0]],
+                         [f"skipped-track{{'title': '{title}'}}\n{reason}" for title, reason in (
+                             (name, 'error-track-not-found'), (name, 'error-region-restricted'),
+                             (name, 'error-internal'), ('№ 4', 'error-track-not-found'))])
+
+    async def test_missing_recording_is_not_a_bad_link(self):
+        manager.run_media_download.side_effect = BotError(ErrorCode.NOT_FOUND)
+        for name in ('spotify', 'soundcloud'):
+            with self.assertRaises(BotError) as ctx:
+                await self.track(name)
+            self.assertEqual(ctx.exception.code, ErrorCode.TRACK_NOT_FOUND)
 
     async def test_playlist_cancellation_does_not_send_summary(self):
         manager.is_cancelled.side_effect = [False, True]

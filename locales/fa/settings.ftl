@@ -56,15 +56,15 @@ desc-auto-caption = خودم بررسی می‌کنم و به رسانه‌ها 
 desc-auto-translate-titles = توضیحات ویدیوها رو به زبان تو ترجمه می‌کنم.
 desc-allow-playlists = دانلود کل پلی‌لیست — فقط حواست به حجمش باشه.
 desc-allow-nsfw = اجازه ارسال محتوای NSFW در این چت.
-desc-lossless-mode = سعی می‌کنم نسخه Hi-Res آهنگ رو پیدا کنم. البته تضمین نمی‌کنم بشه.
+desc-lossless-mode = سعی می‌کنم نسخه lossless آهنگ رو پیدا کنم. البته تضمین نمی‌کنم بشه.
 
 setting-status-changed = { $is_enabled ->
     [true] *{ $setting_name }* فعال شد!
     *[false] *{ $setting_name }* غیرفعال شد.
 }
 
-pick-language = زبان را انتخاب کن 🌍
-pick-title-language = زبان توضیحات را انتخاب کن
+pick-language = زبان رو انتخاب کن 🌍
+pick-title-language = زبان توضیحات رو انتخاب کن
 language-changed = از حالا به زبان *{ $language }* صحبت می‌کنم!
 language-updated = زبان به‌روز شد.
 title-language-changed = از حالا توضیحات به زبان *{ $language }* خواهد بود.
@@ -89,8 +89,8 @@ btn-configure-services = ⚙️ تنظیمات سرویس‌ها
 settings-select-service = سرویس مورد نظرت رو برای تنظیم انتخاب کن:
 settings-service-title = **تنظیمات { $name }**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 بدون افت کیفیت (LOSSLESS)
+    *[false] ⚪ بدون افت کیفیت (LOSSLESS)
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 سرویس
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = اجازه بده اخبار و به‌روزرسانی‌ها رو برات بفرستم.
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 امضای بات 🧡
+    *[false] ⚪ امضای بات 🧡
 }
 desc-bot-sign = افزودن امضای «Charlotte 🧡» به رسانه‌ها. غیرفعال کردنش کاملاً رایگانه.
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 نکته‌ها
+    *[false] ⚪ نکته‌ها
+}
+desc-tips = گاهی بعد از دانلود، یک نکتهٔ کوتاه دربارهٔ کارهایی که بلدم نشان بده. بعد از یک دقیقه خودش ناپدید می‌شود.
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 لینک در متن
@@ -140,21 +146,21 @@ desc-experimental-features =
     قابلیت‌های آزمایشی فقط در نسخه‌های جدید و رسمی تلگرام کار می‌کنن و ممکنه در نسخه‌های قدیمی یا غیررسمی درست کار نکنن.
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 پیام‌های موقت
-    *[false] ⚪ پیام‌های موقت
+    [true] 🟢 فقط برای تو دیده می‌شه
+    *[false] ⚪ فقط برای تو دیده می‌شه
 }
 desc-ephemeral-messages = ارسال پیام‌های سیستمی در گروه‌ها به صورت پیام موقت که فقط برای خودت قابل دیدنه. اگر خاموش باشه، پیام‌های عادی با حذف خودکار می‌فرستم.
 btn-chat-banned-users = 🚫 لیست مسدودشده‌ها
 desc-chat-banned-users = مدیریت کاربران مسدودشده در این گفتگو.
-cban-usage = شناسه کاربر را مشخص کنید یا به پیام او پاسخ دهید: <code>/cban &lt;user_id&gt;</code>
-cban-cannot-ban-self = نمی‌توانید خودتان را مسدود کنید.
-cban-cannot-ban-admin = نمی‌توانید مدیران گروه را مسدود کنید.
-cban-cannot-ban-bot = نمی‌توانید ربات را مسدود کنید.
+cban-usage = شناسه کاربر رو بنویس یا به پیامش پاسخ بده: <code>/cban &lt;user_id&gt;</code>
+cban-cannot-ban-self = نمی‌تونی خودت رو مسدود کنی.
+cban-cannot-ban-admin = نمی‌تونی مدیرهای گروه رو مسدود کنی.
+cban-cannot-ban-bot = نمی‌تونی ربات رو مسدود کنی.
 cban-success = کاربر <code>{ $user_id }</code> در این گفتگو مسدود شد.
-cban-already-banned = کاربر <code>{ $user_id }</code> از قبل در این گفتگو مسدود است.
-cunban-usage = شناسه کاربر را مشخص کنید یا به پیام او پاسخ دهید: <code>/cunban &lt;user_id&gt;</code>
+cban-already-banned = کاربر <code>{ $user_id }</code> از قبل در این گفتگو مسدوده.
+cunban-usage = شناسه کاربر رو بنویس یا به پیامش پاسخ بده: <code>/cunban &lt;user_id&gt;</code>
 cunban-not-banned = کاربر <code>{ $user_id }</code> در این گفتگو مسدود نیست.
 cunban-success = کاربر <code>{ $user_id }</code> در این گفتگو رفع مسدودیت شد.
-cbanlist-empty = هیچ کاربر مسدودشده‌ای در این گفتگو وجود ندارد.
+cbanlist-empty = هیچ کاربر مسدودشده‌ای در این گفتگو نیست.
 cbanlist-title = <b>لیست مسدودشده‌های گفتگو:</b>
 btn-unban-user = ❌ رفع مسدودیت { $user_id }

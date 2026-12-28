@@ -56,7 +56,7 @@ desc-auto-caption = Medyayı kendim kontrol edip açıklama ekleyeceğim.
 desc-auto-translate-titles = Videoların açıklamalarını senin diline çevireceğim.
 desc-allow-playlists = Çalma listelerinin tamamını indireceğim. Abartmamaya dikkat et.
 desc-allow-nsfw = Bu sohbette NSFW içeriğe izin ver.
-desc-lossless-mode = Şarkının Hi-Res sürümünü bulmaya çalışacağım. Bulabileceğime söz veremem.
+desc-lossless-mode = Şarkının kayıpsız sürümünü bulmaya çalışacağım. Bulabileceğime söz veremem.
 
 setting-status-changed = { $is_enabled ->
         [true] *{ $setting_name }* ayarını açtım!
@@ -89,8 +89,8 @@ btn-configure-services = ⚙️ Servis ayarları
 settings-select-service = Ayarlamak istediğin servisi seç:
 settings-service-title = **{ $name } ayarları**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 Kayıpsız (LOSSLESS)
+    *[false] ⚪ Kayıpsız (LOSSLESS)
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 Servis
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = Sana haberleri ve yenilikleri gönderebileyim.
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 Bot imzası 🧡
+    *[false] ⚪ Bot imzası 🧡
 }
 desc-bot-sign = Medyalara «Charlotte 🧡» imzasını ekleyeceğim. Ücretsiz olarak kapatabilirsin.
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 İpuçları
+    *[false] ⚪ İpuçları
+}
+desc-tips = Bazen bir indirmeden sonra neler yapabildiğime dair kısa bir ipucu göster. Bir dakika sonra kendiliğinden kaybolur.
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 Metindeki bağlantılar
@@ -140,8 +146,8 @@ desc-experimental-features =
     Deneysel özellikler sadece güncel resmî Telegram uygulamalarında çalışır. Eski ya da üçüncü taraf uygulamalarda düzgün çalışmayabilir.
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 Geçici mesajlar
-    *[false] ⚪ Geçici mesajlar
+    [true] 🟢 Sadece sana görünür
+    *[false] ⚪ Sadece sana görünür
 }
 desc-ephemeral-messages = Gruplarda sadece senin görebildiğin geçici bilgilendirme mesajları göndereceğim. Kapatırsan kendiliğinden silinen normal mesajlar gönderirim.
 

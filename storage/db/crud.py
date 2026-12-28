@@ -65,7 +65,7 @@ from .repositories.statistics import (
     create_usage_log as create_usage_log,
     get_user_counts as get_user_counts,
     get_top_services as get_top_services,
-    get_status_stats as get_status_stats,
+    get_request_stats as get_request_stats,
     get_premium_events_by_user as get_premium_events_by_user,
     get_premium_and_donation_stats as get_premium_and_donation_stats,
     get_db_overview_stats as get_db_overview_stats,
@@ -76,6 +76,7 @@ from .repositories.media import (
     get_media_cache_entry_by_file_id as get_media_cache_entry_by_file_id,
     upsert_media_cache as upsert_media_cache,
     delete_media_cache as delete_media_cache,
+    replace_file_id as replace_file_id,
     clear_all_media_cache as clear_all_media_cache,
 )
 from .repositories.saves import (

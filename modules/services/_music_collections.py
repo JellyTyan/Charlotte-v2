@@ -17,6 +17,7 @@ from models.service_list import Services
 from models.settings import ChatSettingsJson, UserSettingsJson
 from tasks.task_manager import DownloadQueueFull, task_manager
 from utils import handle_lossless_response
+from utils.error_messages import get_i18n_error_message
 from utils.text_utils import escape_html
 
 
@@ -88,12 +89,18 @@ async def dispatch_music(
         await message.answer(text, parse_mode=ParseMode.HTML)
     await message.reply(i18n.get("downloading-tracks"))
 
+    async def tell_skipped(track: dict, number: int, code: ErrorCode) -> None:
+        name = " — ".join(filter(None, (track.get("artist"), track.get("title")))) or f"№ {number}"
+        skipped = i18n.get("skipped-track", title=escape_html(name))
+        await message.answer(f"{skipped}\n{get_i18n_error_message(code, i18n)}")
+
     success_count, failed_count, internal_errors = 0, 0, 0
     async with task_manager.download_scope(user_id):
-        for track_meta in metadata["tracks"]:
+        for number, track_meta in enumerate(metadata["tracks"], 1):
             if task_manager.is_cancelled(user_id):  # /cancel has already answered
                 return
             if not track_meta.get("artist") or not track_meta.get("title"):
+                await tell_skipped(track_meta, number, ErrorCode.TRACK_NOT_FOUND)
                 failed_count += 1
                 continue
             try:
@@ -114,14 +121,14 @@ async def dispatch_music(
                     raise
                 logger.warning(f"Skipping track '{track_meta.get('title')}'")
                 await report_error(e, bot=message.bot, message=message, user_id=user_id, service=service, notify=False)
-                await message.answer(i18n.get("skipped-track", title=escape_html(track_meta.get("title"))))
+                await tell_skipped(track_meta, number, e.code)
                 failed_count += 1
             except Exception as e:
                 # SoundCloud historically propagates unexpected exceptions.
                 if not skip_unexpected_errors:
                     raise
                 await report_error(e, bot=message.bot, message=message, user_id=user_id, service=service, notify=False)
-                await message.answer(i18n.get("skipped-track", title=escape_html(track_meta.get("title"))))
+                await tell_skipped(track_meta, number, ErrorCode.INTERNAL_ERROR)
                 failed_count += 1
 
     if failed_count == 0:

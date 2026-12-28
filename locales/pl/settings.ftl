@@ -56,7 +56,7 @@ desc-auto-caption = Sama sprawdzę i dodam opisy do multimediów.
 desc-auto-translate-titles = Przetłumaczę opisy wideo na twój język.
 desc-allow-playlists = Pobiorę całe playlisty — ostrożnie z tym.
 desc-allow-nsfw = Zezwól na treści NSFW na tym czacie.
-desc-lossless-mode = Spróbuję znaleźć wersję Hi-Res utworu. Nie obiecuję jednak, że się uda.
+desc-lossless-mode = Spróbuję znaleźć bezstratną wersję utworu. Nie obiecuję jednak, że się uda.
 
 setting-status-changed = { $is_enabled ->
     [true] Włączyłam *{ $setting_name }*!
@@ -65,9 +65,9 @@ setting-status-changed = { $is_enabled ->
 
 pick-language = Wybierz język 🌍
 pick-title-language = Wybierz język podpisów
-language-changed = Teraz mówię po *{ $language }*!
+language-changed = Teraz mówię w języku: *{ $language }*!
 language-updated = Język zaktualizowany.
-title-language-changed = Teraz opisy będą po *{ $language }*.
+title-language-changed = Teraz opisy będą w języku: *{ $language }*.
 title-language-updated = Język podpisów zaktualizowany.
 setting-updated = Gotowe, zaktualizowałam.
 invalid-setting = Hmm, nie znam takiego ustawienia.
@@ -89,8 +89,8 @@ btn-configure-services = ⚙️ Ustawienia serwisów
 settings-select-service = Wybierz serwis do skonfigurowania:
 settings-service-title = **Ustawienia { $name }**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 Bezstratnie (LOSSLESS)
+    *[false] ⚪ Bezstratnie (LOSSLESS)
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 Serwis
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = Pozwól na wysyłanie ci nowości i aktualizacji.
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 Podpis bota 🧡
+    *[false] ⚪ Podpis bota 🧡
 }
 desc-bot-sign = Dodawaj podpis „Charlotte 🧡” do multimediów. Wyłączenie jest całkowicie darmowe.
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 Podpowiedzi
+    *[false] ⚪ Podpowiedzi
+}
+desc-tips = Czasem po pobraniu pokazywać krótką podpowiedź o tym, co potrafię. Sama zniknie po minucie.
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 Linki w tekście
@@ -140,10 +146,10 @@ desc-experimental-features =
     Funkcje eksperymentalne działają tylko w nowszych oficjalnych aplikacjach Telegrama i mogą działać niestabilnie w starszych lub nieoficjalnych klientach.
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 Wiadomości efemeryczne
-    *[false] ⚪ Wiadomości efemeryczne
+    [true] 🟢 Widoczne tylko dla ciebie
+    *[false] ⚪ Widoczne tylko dla ciebie
 }
-desc-ephemeral-messages = Wysyłaj wiadomości serwisowe w grupach jako efemeryczne, widoczne tylko dla ciebie. Gdy wyłączone — wysyłam zwykłe wiadomości z automatycznym usuwaniem.
+desc-ephemeral-messages = Wiadomości serwisowe w grupach widzisz tylko ty. Gdy wyłączone — wysyłam zwykłe wiadomości z automatycznym usuwaniem.
 btn-chat-banned-users = 🚫 Lista zablokowanych
 desc-chat-banned-users = Zarządzaj użytkownikami zablokowanymi na tym czacie.
 cban-usage = Podaj ID użytkownika lub odpowiedz na jego wiadomość: <code>/cban &lt;user_id&gt;</code>

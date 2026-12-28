@@ -8,7 +8,7 @@ from .core_contracts import TaskResponse
 
 MEDIA_CORE_ERROR_MAP: dict[str, ErrorCode] = {
     "not_found": ErrorCode.NOT_FOUND,
-    "login_required": ErrorCode.PRIVATE_CONTENT,
+    "login_required": ErrorCode.LOGIN_REQUIRED,
     "private_media": ErrorCode.PRIVATE_CONTENT,
     "nsfw_not_allowed": ErrorCode.AGE_RESTRICTED,
     "media_too_large": ErrorCode.LARGE_FILE,

@@ -30,18 +30,14 @@ msg-help =
       • Instagram（リールと投稿）
       • Twitter / X（動画と画像）
       • Reddit（投稿内のすべてのメディア）
-      • BlueSky、Twitch、NicoVideo
     
     <b>イラスト：</b>
       • Pixiv
       • Pinterest
     </blockquote>
     
-    🔍 <b>インラインモード（どのチャットでも使えるよ）：</b>
-      • <code>@{ $bot_username } &lt;キーワード&gt;</code> — 画像やミームを検索（最近のものなら <code>@{ $bot_username } </code> だけでOK）
-      • <code>@{ $bot_username } #music &lt;曲名&gt;</code> — 音楽を検索
-      • <code>@{ $bot_username } #saved &lt;キーワード&gt;</code> — 自分の保存済みメディアを検索
-      • <code>@{ $bot_username } paste</code> — コピーしたメディアを貼り付け（コピーした内容は1時間残るよ）
+    🔍 <b>どのチャットでもそのまま：</b>
+    { inline-rules }
     <i>私が送ったメディアをライブラリに保存するには、<code>/save &lt;名前&gt;</code> と返信してね。</i>
     
     リンクを送ってくれれば、あとは私に任せてね。
@@ -51,8 +47,8 @@ added-to-queue = 順番待ちに入れたよ。前にあと { $count } 件ある
 starting-download = ダウンロードを始めるね！🚀
 invalid-callback = あれ、このボタンはもう使えないみたい。ごめんね。
 url-expired = リンクの期限が切れちゃった。新しいのを送ってくれる？
-setting-changed = できたよ！ *{ $setting }* は { $status } になったよ。
-premium-granted = やった、無料のプレミアムが使えるようになったよ！ 好きなだけダウンロードしてね。🎉
+setting-changed = できたよ！ *{ $setting }*：{ $status }
+premium-granted = やった、無料でスポンサーになったよ！ 好きなだけダウンロードしてね。🎉
 
 
 # System & Payment
@@ -67,9 +63,9 @@ payment-invalid-format = ごめん、データの形式が合っていないみ�
 payment-link-expired = リンクの期限が切れちゃった。もう一度試してね。
 payment-success-download = 応援ありがとう！ ダウンロードを始めるね…
 payment-error-refund = うまく処理できなかったよ。ごめん、返金したね。
-premium-expired = スポンサープレミアムの期限が切れたよ。いつでも延長できるよ。🌟
+premium-expired = スポンサーの期限が切れたよ。いつでも延長できるよ。🌟
 bot-ad-disable-alert = ボットの広告を消すには、有効なスポンサー特典（100スター）が必要だよ。
-download-failed-refund = ダウンロードできなかったよ。ごめん、返金したね。
+download-failed-refund = ダウンロードできなかったよ。ごめん、スターは返したね。
 not-your-request = このリクエストは君のものじゃないよ。
 action-cancelled = キャンセルしたよ。
 banned-global = すべてのチャットで利用が制限されているよ。
@@ -106,10 +102,14 @@ already-downloading = もうダウンロードしてるよ。ちょっと待っ�
 # Errors
 error-invalid-url = あれ、このリンクがおかしいみたい。🥺
 error-private-content = ごめん、非公開のコンテンツだからアクセスできないよ。
-error-large-file = すごく大きなファイルだね… まだこんなに大きいものは送れないんだ。ごめんね。😔
+error-login-required = これはログインしないと見られないんだ。私はアカウントなしで見ているから、ごめんね。
+error-nsfw-sponsor-only = これは18+のコンテンツだよ。スポンサーにだけ送っているんだ。
+error-nsfw-disabled = このチャットでは18+がオフになっているよ。/settings でオンにできるよ。
+error-large-file = ファイルが大きすぎるよ。送れるのは100 MBまで、スポンサーなら1 GBまでだよ。😔
 error-not-allowed = ごめん、このチャットではこの機能がオフになっているよ。
 error-internal = あれ、私の中で何か壊れちゃったみたい… 少し経ってから試してくれる？
 error-not-found = あちこち探したけど、このリンクには何も見つからなかったよ。削除されてないかな？
+error-track-not-found = 曲は見つけたけど、ダウンロードできる場所がなかったよ、ごめんね 🥺
 error-region-restricted = ごめん、私のいる地域ではこのコンテンツが制限されていて、取ってこられないよ。
 error-age-restricted = 18歳以上向けのコンテンツだね。私にはアクセスできないよ、ごめんね。🙈
 error-download-canceled = わかった、ダウンロードを止めたよ。
@@ -201,7 +201,7 @@ support-success-tip =
 report-reply-required = 何かうまくいかなかった私のメッセージに <code>/report</code> と返信してね。
 report-not-bot-message = このコマンドは私のメッセージに返信したときだけ使えるよ。🐾
 report-success = 報告ありがとう！ 開発者に伝えたから、もうすぐ調べるね。🧡
-error-send-failed = あれ、Telegramがファイルを受け付けてくれなかったよ。壊れているのかも。もう一度試してみる？
+error-send-failed = あれ、Telegramがファイルを受け付けてくれなかったよ。もう一度試してみる？
 error-no-media-rights = あれ、ここではメディアを送る権限がないみたい。管理者に許可をお願いしてね。それまでは個別チャットで送れるよ。
 btn-get-in-dm = 📩 個別チャットで受け取る
 dm-expired = ごめん、時間が経ちすぎて何だったか忘れちゃった。リンクをもう一度送ってくれる？
@@ -215,3 +215,22 @@ status-retrying-access-denied-2 = アクセスを止められちゃった。別�
 status-retrying-rate-limited-1 = サービスに待ってって言われたから、少しおとなしくしてもう一度試すね…
 status-downloading-1 = ダウンロード中だよ。ちょっと時間がかかるよ…
 status-processing-1 = ダウンロードできたよ。あとはファイルをまとめるだけ…
+
+# Tips after a download, see utils/tips.py
+tip-share = 最近送った写真や動画は、どのチャットにも送れるよ。メッセージの最初に <code>@{ $bot_username }</code> と入力してファイルを選んでね。
+tip-save = ファイルを手元に残したいときは、<code>/save 名前</code> と返信してね。あとで /saves から見つけられるよ。
+tip-groups = グループにも追加できるよ。そこにリンクを送れば、みんなにファイルを届けるね。
+tip-playlist = 1曲だけでなく、アルバムやプレイリストのリンクもまるごと送れるよ。
+tip-caption = 投稿に作者のキャプションを付けたり、翻訳したりもできるよ。/settings でサービスごとにオンにしてね。
+tip-raw = X、Pinterest、Pixiv の画像は、圧縮なしのファイルでも送れるよ。/settings でオンにしてね。
+tip-yt-audio = YouTubeは音声だけでも取れるよ。リンクの下のメニューで音声を選んでね。
+tip-yt-quality = YouTubeの画質を自分で選びたい？ /settings のYouTubeでメニューの表示を変えてね。
+tip-yt-trim = スポンサーのあなたはYouTube動画を切り抜けるよ。/settings で詳細メニューをオンにしてね。
+tip-lossless = 曲のロスレス版を探せるよ。/settings でオンにしてね。見つからないこともあるよ。
+tip-covers = 曲のジャケットを別のファイルで送れるよ。/settings でオンにしてね。
+tip-cancel = プレイリストが長すぎた？ <code>/cancel</code> でダウンロードを止められるよ。
+tip-report = ファイルがおかしい？ <code>/report</code> と返信してくれたら、開発者に伝えるね。
+tip-silent = 通知音なしでファイルを送れるよ。/settings で通知をオフにしてね。
+tips-btn-share = 📤 別のチャットに送る
+tips-btn-off = 🔕 表示しない
+tips-off = ヒントをオフにしました。/settings でまたオンにできます

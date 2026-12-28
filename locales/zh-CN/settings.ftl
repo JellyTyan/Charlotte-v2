@@ -56,7 +56,7 @@ desc-auto-caption = 我会自己检查并添加媒体描述。
 desc-auto-translate-titles = 我会把视频描述翻译成你的语言。
 desc-allow-playlists = 我会下载整个歌单，用的时候小心一点哦。
 desc-allow-nsfw = 允许这个聊天中的 NSFW 内容。
-desc-lossless-mode = 我会试着找歌曲的 Hi-Res 版本，不过不保证能找到哦。
+desc-lossless-mode = 我会试着找歌曲的无损版本，不过不保证能找到哦。
 
 setting-status-changed = { $is_enabled ->
     [true] 已经打开 *{ $setting_name }* 啦！
@@ -89,8 +89,8 @@ btn-configure-services = ⚙️ 服务设置
 settings-select-service = 选择想要设置的服务：
 settings-service-title = **{ $name } 设置**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 无损音质（LOSSLESS）
+    *[false] ⚪ 无损音质（LOSSLESS）
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 服务
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = 允许我给你发送新闻和更新消息。
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 机器人署名 🧡
+    *[false] ⚪ 机器人署名 🧡
 }
 desc-bot-sign = 在媒体上加上「Charlotte 🧡」署名，可以免费关闭。
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 小提示
+    *[false] ⚪ 小提示
+}
+desc-tips = 下载完成后偶尔显示一条简短的功能提示，一分钟后自动消失。
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 文本中的链接
@@ -140,8 +146,8 @@ desc-experimental-features =
     实验性功能只在新版官方 Telegram 客户端中可用，在旧版或第三方客户端中可能不太稳定。
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 临时消息
-    *[false] ⚪ 临时消息
+    [true] 🟢 仅你可见
+    *[false] ⚪ 仅你可见
 }
 desc-ephemeral-messages = 在群组中发送只有你能看到的临时提示消息。关掉后，我会发送自动删除的普通消息。
 

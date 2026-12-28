@@ -31,18 +31,14 @@ msg-help =
       • Instagram (reels a příspěvky)
       • Twitter / X (videa a obrázky)
       • Reddit (všechna média z příspěvků)
-      • BlueSky, Twitch, NicoVideo
 
     <b>Umění:</b>
       • Pixiv
       • Pinterest
     </blockquote>
 
-    🔍 <b>Inline režim (funguje v každém chatu):</b>
-      • <code>@{ $bot_username } &lt;dotaz&gt;</code> — hledání obrázků a memů (nebo jen <code>@{ $bot_username } </code> pro nedávné)
-      • <code>@{ $bot_username } #music &lt;skladba&gt;</code> — hledání hudby
-      • <code>@{ $bot_username } #saved &lt;dotaz&gt;</code> — hledání v uložených médiích
-      • <code>@{ $bot_username } paste</code> — vložit zkopírované médium (schránka vydrží 1 hodinu)
+    🔍 <b>Přímo v jakémkoli chatu:</b>
+    { inline-rules }
     <i>Chceš-li médium ode mě uložit do knihovny, odpověz na něj příkazem <code>/save &lt;název&gt;</code>.</i>
 
     Prostě mi pošli odkaz a já se o všechno postarám.
@@ -52,8 +48,8 @@ added-to-queue = Přidala jsem tě do fronty, před tebou je ještě { $count }.
 starting-download = Začínám stahovat! 🚀
 invalid-callback = Jejda, tohle tlačítko už nefunguje, promiň.
 url-expired = Odkaz už vypršel — pošleš mi čerstvý?
-setting-changed = Hotovo! *{ $setting }* je teď { $status }.
-premium-granted = Hurá, máš bezplatný prémiový přístup! Stahuj, kolik chceš 🎉
+setting-changed = Hotovo! *{ $setting }*: { $status }
+premium-granted = Hurá, máš sponzorství zdarma! Stahuj, kolik chceš 🎉
 
 
 # System & Payment
@@ -68,7 +64,7 @@ payment-invalid-format = Chyba: neplatný formát údajů.
 payment-link-expired = Chyba: odkaz vypršel. Zkus to znovu.
 payment-success-download = Děkuji za podporu! Začínám stahovat...
 payment-error-refund = Při zpracování se stala chyba. Hvězdy jsem vrátila...
-premium-expired = Tvé Sponzorské Premium vypršelo. Můžeš si ho kdykoliv prodloužit 🌟
+premium-expired = Tvé sponzorství vypršelo. Můžeš si ho kdykoliv prodloužit 🌟
 bot-ad-disable-alert = Vypnutí reklamy bota vyžaduje aktivní Sponzorství (100 Hvězd).
 download-failed-refund = Nepodařilo se stáhnout, promiň. Hvězdy jsem ti vrátila.
 not-your-request = Tohle není tvůj požadavek.
@@ -107,10 +103,14 @@ already-downloading = Už pro tebe něco stahuji, chvilku počkej 🐾
 # Errors
 error-invalid-url = Jejda, s tímto odkazem je něco v nepořádku 🥺
 error-private-content = Promiň, tohle je soukromé — tam se nedostanu.
-error-large-file = To je moc velký soubor... Takové obry zatím posílat neumím, promiň 😔
+error-login-required = Tohle je vidět až po přihlášení a já chodím bez účtu, promiň.
+error-nsfw-sponsor-only = Tohle je 18+, takový obsah posílám jen Sponzorům.
+error-nsfw-disabled = V tomto chatu je obsah 18+ vypnutý. Zapnout ho můžeš v /settings.
+error-large-file = Soubor je moc velký: zvládnu do 100 MB, pro Sponzory do 1 GB 😔
 error-not-allowed = Promiň, tato funkce je v nastavení tohoto chatu vypnutá.
 error-internal = Jejda, ve mně se něco pokazilo... Zkusíš to o chvilku později?
 error-not-found = Prohledala jsem všechno, ale na tomto odkazu nic není. Není smazaný?
+error-track-not-found = Skladbu jsem našla, ale není ji odkud stáhnout, promiň 🥺
 error-region-restricted = Promiň, tento obsah je v mém regionu blokovaný — nemůžu ho stáhnout.
 error-age-restricted = Tohle je obsah 18+ a k tomu se nedostanu, promiň 🙈
 error-download-canceled = Dobře, stahování jsem zastavila.
@@ -202,7 +202,7 @@ support-success-tip =
 report-reply-required = Odpověz příkazem <code>/report</code> na mou zprávu, se kterou je něco špatně.
 report-not-bot-message = Tento příkaz funguje jen jako odpověď na moje zprávy 🐾
 report-success = Děkuju za nahlášení! Všechno jsem předala vývojáři, brzy to vyřešíme 🧡
-error-send-failed = Jejda, Telegram tenhle soubor nepřijal, asi je poškozený. Zkusíš to znovu?
+error-send-failed = Jejda, Telegram tenhle soubor nepřijal. Zkusíš to znovu?
 error-no-media-rights = Jejda, tady nesmím posílat média. Popros adminy, ať mi dají práva, a zatím ti to můžu poslat do soukromé zprávy.
 btn-get-in-dm = 📩 Získat v SZ
 dm-expired = Jejda, už si nepamatuju, co to bylo, uběhlo moc času. Pošleš mi odkaz znovu?
@@ -212,7 +212,26 @@ yt-trim-invalid-format = Tento formát se nepodařilo rozpoznat. Použij ZAČÁT
 status-queued-1 = Jsem ve frontě, brzy se dostanu k tvému odkazu...
 status-retrying-1 = Napoprvé to nevyšlo, zkouším znovu...
 status-retrying-access-denied-1 = Služba mě nepouští. Půjdu si stěžovat, ale nejdřív to zkusím ještě jednou...
-status-retrying-access-denied-2 = Přístup se zavřel, hledám obchvat...
+status-retrying-access-denied-2 = Přístup se zavřel, hledám jinou cestu...
 status-retrying-rate-limited-1 = Služba mě žádá, abych počkala, chvilku budu zticha a zkusím to znovu...
 status-downloading-1 = Stahuji, chvilku to potrvá...
 status-processing-1 = Stáhla jsem to, ještě poskládám soubor...
+
+# Tips after a download, see utils/tips.py
+tip-share = Nedávné fotky a videa ode mě můžeš poslat do libovolného chatu: začni zprávu <code>@{ $bot_username }</code> a vyber soubor.
+tip-save = Chceš mít soubor po ruce? Odpověz na něj <code>/save název</code> a pak ho najdeš v /saves.
+tip-groups = Můžeš mě přidat do skupiny: posílejte tam odkazy a já pošlu soubory všem najednou.
+tip-playlist = Můžeš poslat odkaz na celé album nebo playlist, nejen na jednu skladbu.
+tip-caption = K příspěvkům umím přidat popisek autora a dokonce ho přeložit. Zapneš to pro každou službu v /settings.
+tip-raw = Obrázky z X, Pinterestu a Pixivu umím posílat jako soubory, bez komprese. Zapneš to v /settings.
+tip-yt-audio = Z YouTube můžeš stáhnout jen zvuk: v nabídce pod odkazem vyber audio.
+tip-yt-quality = Chceš si vybírat kvalitu videí z YouTube? Změň vzhled nabídky v /settings, v části YouTube.
+tip-yt-trim = Jako sponzor můžeš stříhat videa z YouTube. Zapni rozšířený vzhled nabídky v /settings.
+tip-lossless = Můžu zkusit najít bezztrátovou verzi skladby. Zapneš to v /settings, ale ne vždy ji najdu.
+tip-covers = Obal skladby umím posílat jako samostatný soubor. Zapneš to v /settings.
+tip-cancel = Je playlist moc dlouhý? <code>/cancel</code> stahování zastaví.
+tip-report = Je se souborem něco špatně? Odpověz na něj <code>/report</code> a předám to vývojáři.
+tip-silent = Umím posílat soubory bez zvuku oznámení. Vypni oznámení v /settings.
+tips-btn-share = 📤 Poslat do jiného chatu
+tips-btn-off = 🔕 Nezobrazovat
+tips-off = Tipy jsou vypnuté. Zapnout je můžeš v /settings

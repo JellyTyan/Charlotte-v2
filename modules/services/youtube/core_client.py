@@ -62,7 +62,7 @@ def handle_youtube_api_errors(res: httpx.Response, url: str):
         if "members-only" in err_msg_lower or "private" in err_msg_lower:
             code = ErrorCode.PRIVATE_CONTENT
         else:
-            code = ErrorCode.AGE_RESTRICTED
+            code = ErrorCode.LOGIN_REQUIRED
         raise BotError(
             code=code,
             url=url,

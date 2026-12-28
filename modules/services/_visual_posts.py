@@ -10,7 +10,7 @@ import httpx
 from aiogram.types import Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.errors import ErrorCode
+from models.errors import BotError, ErrorCode
 from models.media import MediaContent
 from models.service_list import Services
 from modules.services._shared import cache_check, ensure_nsfw_allowed
@@ -52,7 +52,6 @@ async def run_visual_post(
     prepare_target: Callable[[], Awaitable[PostTarget]],
     build_deliveries: Callable[[dict, PostTarget], Iterable[PostDelivery]],
     protected: bool = False,
-    cached_chat_code: ErrorCode = ErrorCode.NOT_ALLOWED,
     deliver_inside_action: bool = False,
 ) -> None:
     user_id = message.from_user.id
@@ -76,10 +75,9 @@ async def run_visual_post(
             if protected:
                 ensure_nsfw_allowed(
                     any(item.is_nsfw for item in cached), sponsor, allow_nsfw,
-                    target.url, service, chat_code=cached_chat_code,
+                    target.url, service,
                 )
-            if await sender.restore_format(message, cached, service_name, db_session, cached_key):
-                await sender.send(message, cached, service=service_name, db_session=db_session)
+            if await sender.send_cached(message, cached, service_name, db_session, cached_key):
                 return
 
     async def deliver(batches: Iterable[PostDelivery]) -> None:
@@ -98,10 +96,15 @@ async def run_visual_post(
             "sponsor": sponsor, "nsfw": allow_nsfw,
         }
         await db_session.commit()  # Release the DB connection before core I/O.
-        metadata = await task_manager.run_media_download(
-            user_id=user_id, url=target.url, service=service,
-            payload=payload, http_client=http_client,
-        )
+        try:
+            metadata = await task_manager.run_media_download(
+                user_id=user_id, url=target.url, service=service,
+                payload=payload, http_client=http_client,
+            )
+        except BotError as e:
+            if protected and e.code == ErrorCode.AGE_RESTRICTED:  # the engine does not say whose refusal it is
+                ensure_nsfw_allowed(True, sponsor, allow_nsfw, target.url, service)
+            raise
         if protected:
             is_nsfw = bool(metadata.get('is_nsfw') or metadata.get('is_sensitive'))
             ensure_nsfw_allowed(is_nsfw, sponsor, allow_nsfw, target.url, service)

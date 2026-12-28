@@ -31,18 +31,14 @@ msg-help =
       • Instagram (reels and posts)
       • Twitter / X (videos and images)
       • Reddit (all media from posts)
-      • BlueSky, Twitch, NicoVideo
 
     <b>Art:</b>
       • Pixiv
       • Pinterest
     </blockquote>
 
-    🔍 <b>Inline mode (works in any chat):</b>
-      • <code>@{ $bot_username } &lt;query&gt;</code> — search pictures and memes (or just <code>@{ $bot_username } </code> for recent ones)
-      • <code>@{ $bot_username } #music &lt;track&gt;</code> — search music
-      • <code>@{ $bot_username } #saved &lt;query&gt;</code> — search your saved media
-      • <code>@{ $bot_username } paste</code> — paste copied media (clipboard lasts for 1 hour)
+    🔍 <b>Right in any chat:</b>
+    { inline-rules }
     <i>To save media I sent you, reply to it with <code>/save &lt;name&gt;</code>.</i>
 
     Just send me a link and I'll take care of it.
@@ -52,8 +48,8 @@ added-to-queue = Added you to the queue, { $count } ahead of you.
 starting-download = Starting download! 🚀
 invalid-callback = Oops, this button doesn't work anymore, sorry.
 url-expired = That link has expired — could you send a fresh one?
-setting-changed = Done! *{ $setting }* is now { $status }.
-premium-granted = Yay, you got free premium access! Download as much as you like 🎉
+setting-changed = Done! *{ $setting }*: { $status }
+premium-granted = Yay, you got a free sponsorship! Download as much as you like 🎉
 
 
 # System & Payment
@@ -68,7 +64,7 @@ payment-invalid-format = Error: invalid data format.
 payment-link-expired = Error: link expired. Please try again.
 payment-success-download = Thank you for your support! Starting download...
 payment-error-refund = Something went wrong while processing. I refunded your Stars...
-premium-expired = Your Sponsor Premium has expired. You can renew it anytime 🌟
+premium-expired = Your sponsorship has expired. You can renew it anytime 🌟
 bot-ad-disable-alert = Disabling bot ads requires an active Sponsorship (100 Stars).
 download-failed-refund = Couldn't download that, sorry. I refunded your Stars.
 not-your-request = This is not your request.
@@ -107,10 +103,14 @@ already-downloading = I'm already downloading something for you, hold on a sec �
 # Errors
 error-invalid-url = Oops, something is wrong with this link 🥺
 error-private-content = Sorry, that's set to private — I can't reach it.
-error-large-file = That file is huge... I can't send files that large yet, sorry 😔
+error-login-required = You have to be logged in to see this, and I browse without an account, sorry.
+error-nsfw-sponsor-only = This is 18+, I only send that to Sponsors.
+error-nsfw-disabled = 18+ content is turned off in this chat. You can turn it on in /settings.
+error-large-file = That file is too big: I can send up to 100 MB, or up to 1 GB for Sponsors 😔
 error-not-allowed = Sorry, this feature is disabled in this chat's settings.
 error-internal = Oops, something broke on my end... Could you try a bit later?
 error-not-found = I searched everywhere, but found nothing at this link. Are you sure it's not deleted?
+error-track-not-found = I found the track, but there's nowhere to download it from, sorry 🥺
 error-region-restricted = Sorry, this content is region-locked — I can't get to it.
 error-age-restricted = This is 18+ content, and I can't access that, sorry 🙈
 error-download-canceled = Alright, stopped the download.
@@ -202,7 +202,7 @@ support-success-tip =
 report-reply-required = Reply with <code>/report</code> to the message from me that has an issue.
 report-not-bot-message = This command only works in reply to my messages 🐾
 report-success = Thanks for letting me know! I passed the details to the developer, we'll sort it out soon 🧡
-error-send-failed = Oops, Telegram didn't accept this file, it seems to be broken. Want to try again?
+error-send-failed = Oops, Telegram didn't accept this file. Want to try again?
 error-no-media-rights = Oops, I'm not allowed to send media here. Ask the admins to give me permission, and for now I can send it to you in DM.
 btn-get-in-dm = 📩 Get in DM
 dm-expired = Oops, I don't remember what this was anymore, it's been too long. Could you send me the link again?
@@ -216,3 +216,22 @@ status-retrying-access-denied-2 = Access got blocked, looking for a way around..
 status-retrying-rate-limited-1 = The service asked me to wait, I'll be quiet for a bit and try again...
 status-downloading-1 = Downloading, this will take a moment...
 status-processing-1 = Downloaded, just putting the file together...
+
+# Tips after a download, see utils/tips.py
+tip-share = You can send recent photos and videos from me to any chat: start a message with <code>@{ $bot_username }</code> and pick a file.
+tip-save = Want to keep a file at hand? Reply to it with <code>/save name</code> and find it later in /saves.
+tip-groups = You can add me to a group: drop links there and I'll send the files to everyone.
+tip-playlist = You can send a link to a whole album or playlist, not just a single track.
+tip-caption = I can add the author's caption to posts and even translate it. Turn it on for each service in /settings.
+tip-raw = I can send pictures from X, Pinterest and Pixiv as files, without compression. Turn it on in /settings.
+tip-yt-audio = You can get just the sound from YouTube: pick audio in the menu under the link.
+tip-yt-quality = Want to choose the quality of YouTube videos yourself? Change the menu style in /settings, in the YouTube section.
+tip-yt-trim = As a sponsor, you can cut YouTube videos. Turn on the "Advanced" menu style in /settings.
+tip-lossless = I can look for a lossless version of a song. Turn it on in /settings, though I won't always find one.
+tip-covers = I can send the track cover as a separate file. Turn it on in /settings.
+tip-cancel = Playlist turned out too long? <code>/cancel</code> stops the download.
+tip-report = Something wrong with a file? Reply to it with <code>/report</code> and I'll tell the developer.
+tip-silent = I can send files without a notification sound. Turn off notifications in /settings.
+tips-btn-share = 📤 Send to another chat
+tips-btn-off = 🔕 Don't show tips
+tips-off = Tips are off. You can turn them back on in /settings

@@ -56,7 +56,7 @@ desc-auto-caption = Je vérifierai et ajouterai moi-même une description aux m�
 desc-auto-translate-titles = Je traduirai les descriptions des vidéos dans ta langue.
 desc-allow-playlists = Je téléchargerai des playlists entières, attention à ça.
 desc-allow-nsfw = Autorise le contenu NSFW dans ce chat.
-desc-lossless-mode = J'essaierai de trouver la version Hi-Res du morceau, sans garantie.
+desc-lossless-mode = J'essaierai de trouver une version sans perte du morceau, sans garantie.
 
 setting-status-changed = { $is_enabled ->
     [true] J'ai activé *{ $setting_name }* !
@@ -89,8 +89,8 @@ btn-configure-services = ⚙️ Réglages des services
 settings-select-service = Choisis le service à régler :
 settings-service-title = **Paramètres de { $name }**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 Sans perte (LOSSLESS)
+    *[false] ⚪ Sans perte (LOSSLESS)
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 Service
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = Autorise-moi à t'envoyer des nouvelles et des mises à jour.
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 Signature du bot 🧡
+    *[false] ⚪ Signature du bot 🧡
 }
 desc-bot-sign = Ajouter la signature « Charlotte 🧡 » aux médias. Tu peux la désactiver gratuitement.
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 Astuces
+    *[false] ⚪ Astuces
+}
+desc-tips = Afficher de temps en temps, après un téléchargement, une courte astuce sur ce que je sais faire. Elle disparaît toute seule au bout d'une minute.
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 Liens dans le texte
@@ -140,10 +146,10 @@ desc-experimental-features =
     Les fonctions expérimentales marchent seulement dans les clients officiels récents de Telegram et peuvent mal fonctionner dans les anciens clients ou ceux de tiers.
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 Messages éphémères
-    *[false] ⚪ Messages éphémères
+    [true] 🟢 Visible seulement par toi
+    *[false] ⚪ Visible seulement par toi
 }
-desc-ephemeral-messages = Envoyer les messages de service dans les groupes sous forme de messages éphémères, visibles seulement par toi. Sinon, j'enverrai des messages ordinaires qui s'effacent automatiquement.
+desc-ephemeral-messages = Dans les groupes, les messages de service ne sont visibles que par toi. Sinon, j'enverrai des messages ordinaires qui s'effacent automatiquement.
 
 btn-chat-banned-users = 🚫 Utilisateurs bloqués
 desc-chat-banned-users = Gérer les personnes bloquées dans ce chat.

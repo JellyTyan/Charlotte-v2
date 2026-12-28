@@ -11,7 +11,7 @@ class ProfileSettings(BaseModel):
     news_spam: bool = False
     bot_sign: bool = True
     detect_links_anywhere: bool = True
-
+    tips: bool = True
 
 
 class MediaSettings(BaseModel):

@@ -6,6 +6,7 @@ import logging
 from aiogram import Bot
 from sqlalchemy import delete
 
+from senders.dump_queue import dump_queue_loop
 from tasks.music_refresh import music_refresh_loop
 from tasks.premium_compensation import premium_compensation_loop
 from utils.url_cache import cleanup_expired as cleanup_expired_urls
@@ -14,16 +15,15 @@ logger = logging.getLogger(__name__)
 
 
 async def cleanup_old_statistics():
-    """Clean statistics older than 90 days - runs daily"""
+    """Clean statistics older than STATS_DAYS - runs at startup, then daily (restarts must not postpone it)"""
     while True:
         try:
-            await asyncio.sleep(86400)  # 24 hours
-            
             from storage.db import database_manager
             from storage.db.models import Statistics
+            from storage.db.repositories.statistics import STATS_DAYS
             
             async with database_manager.async_session() as session:
-                cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=90)
+                cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=STATS_DAYS)
                 result = await session.execute(
                     delete(Statistics).where(Statistics.event_time < cutoff)
                 )
@@ -31,17 +31,16 @@ async def cleanup_old_statistics():
                 deleted = result.rowcount
                 
                 if deleted > 0:
-                    logger.info(f"Cleaned {deleted} old statistics records (>90 days)")
+                    logger.info(f"Cleaned {deleted} old statistics records (>{STATS_DAYS} days)")
         except Exception as e:
             logger.error(f"Failed to clean old statistics: {e}")
+        await asyncio.sleep(86400)
 
 
 async def purge_departed_daily():
-    """Delete users who blocked the bot and chats the bot left more than 30 days ago - runs daily"""
+    """Delete users who blocked the bot and chats the bot left more than 30 days ago - runs at startup, then daily"""
     while True:
         try:
-            await asyncio.sleep(86400)  # 24 hours
-
             from storage.db import database_manager
             from storage.db.crud import purge_departed
 
@@ -51,6 +50,7 @@ async def purge_departed_daily():
                 logger.info(f"Purged {users} users who blocked the bot and {chats} chats the bot left (>30 days)")
         except Exception as e:
             logger.error(f"Failed to purge departed users/chats: {e}")
+        await asyncio.sleep(86400)
 
 
 async def cleanup_url_cache():
@@ -138,6 +138,7 @@ def start_scheduled_tasks(bot: Bot) -> list[asyncio.Task]:
         asyncio.create_task(purge_departed_daily()),
         asyncio.create_task(cleanup_url_cache()),
         asyncio.create_task(music_refresh_loop(bot)),
+        asyncio.create_task(dump_queue_loop(bot)),
     ]
     logger.info("Scheduled tasks started")
     return tasks

@@ -47,7 +47,7 @@ saves-mod-approved =
 saves-mod-rejected =
     <b>Veröffentlichungsantrag abgelehnt</b>
 
-    Meme «<b>{ $label }</b>» hat die Moderation nicht bestanden, bleibt aber in deinen privaten Sicherungen sicher 🔒
+    Meme «<b>{ $label }</b>» hat die Moderation nicht bestanden, bleibt aber unter deinen privaten gespeicherten Medien 🔒
 
 copy-usage = So kopierst du Medien in die Zwischenablage:
     Antworte auf eine Nachricht mit Video, Foto, GIF oder Audio mit <code>/copy</code>

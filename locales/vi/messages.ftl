@@ -30,18 +30,14 @@ msg-help =
       • Instagram (Reels và bài đăng)
       • Twitter / X (video và ảnh)
       • Reddit (tất cả media trong bài đăng)
-      • BlueSky, Twitch, NicoVideo
 
     <b>Nghệ thuật:</b>
       • Pixiv
       • Pinterest
     </blockquote>
 
-    🔍 <b>Chế độ inline (dùng trong mọi chat):</b>
-      • <code>@{ $bot_username } &lt;từ khóa&gt;</code> — tìm ảnh và meme (hoặc chỉ gõ <code>@{ $bot_username } </code> để xem mục gần đây)
-      • <code>@{ $bot_username } #music &lt;bài hát&gt;</code> — tìm nhạc
-      • <code>@{ $bot_username } #saved &lt;từ khóa&gt;</code> — tìm trong nội dung lưu riêng
-      • <code>@{ $bot_username } paste</code> — dán media đã sao chép (giữ trong một giờ)
+    🔍 <b>Ngay trong mọi chat:</b>
+    { inline-rules }
     <i>Để lưu media mình gửi vào thư viện, hãy trả lời bằng <code>/save &lt;tên&gt;</code>.</i>
 
     Cứ gửi link cho mình, mình lo phần còn lại.
@@ -51,8 +47,8 @@ added-to-queue = Mình đã xếp bạn vào hàng đợi, còn { $count } lư�
 starting-download = Mình bắt đầu tải nhé! 🚀
 invalid-callback = Ôi, nút này không còn dùng được nữa, xin lỗi nha.
 url-expired = Link hết hạn mất rồi, gửi mình link mới nhé?
-setting-changed = Xong rồi! *{ $setting }* hiện { $status }.
-premium-granted = Hay quá, bạn được dùng premium miễn phí rồi! Tải bao nhiêu tùy thích 🎉
+setting-changed = Xong rồi! *{ $setting }*: { $status }
+premium-granted = Hay quá, bạn được tặng gói tài trợ miễn phí rồi! Tải bao nhiêu tùy thích 🎉
 
 
 # System & Payment
@@ -67,9 +63,9 @@ payment-invalid-format = Ôi, dữ liệu sai định dạng rồi.
 payment-link-expired = Link hết hạn rồi, thử lại nhé.
 payment-success-download = Cảm ơn bạn đã ủng hộ! Mình bắt đầu tải đây...
 payment-error-refund = Mình không xử lý được yêu cầu, xin lỗi nha. Mình hoàn tiền rồi...
-premium-expired = Premium tài trợ của bạn đã hết hạn. Bạn có thể gia hạn bất cứ lúc nào 🌟
+premium-expired = Gói tài trợ của bạn đã hết hạn. Bạn có thể gia hạn bất cứ lúc nào 🌟
 bot-ad-disable-alert = Để tắt quảng cáo bot, bạn cần gói tài trợ đang hoạt động (100 Sao).
-download-failed-refund = Mình không tải được, xin lỗi nha. Mình hoàn tiền rồi.
+download-failed-refund = Mình không tải được, xin lỗi nha. Mình hoàn lại Sao rồi.
 not-your-request = Đây không phải yêu cầu của bạn.
 action-cancelled = Đã hủy.
 banned-global = Bạn đã bị chặn ở mọi nơi.
@@ -106,17 +102,21 @@ already-downloading = Mình đang tải cho bạn rồi, đợi xíu nhé 🐾
 # Errors
 error-invalid-url = Ôi, link này có gì đó không ổn 🥺
 error-private-content = Xin lỗi nha, nội dung này để riêng tư nên mình không vào được.
-error-large-file = Tệp to quá... Mình chưa gửi được tệp lớn thế này, xin lỗi nha 😔
+error-login-required = Phải đăng nhập mới xem được nội dung này, mà mình thì không dùng tài khoản, xin lỗi nha.
+error-nsfw-sponsor-only = Đây là nội dung 18+, mình chỉ gửi cho người tài trợ thôi.
+error-nsfw-disabled = Chat này đang tắt nội dung 18+. Có thể bật trong /settings.
+error-large-file = Tệp lớn quá: mình gửi được tối đa 100 MB, hoặc 1 GB cho người tài trợ 😔
 error-not-allowed = Xin lỗi nha, tính năng này đã bị tắt trong chat này.
 error-internal = Ôi, mình gặp trục trặc rồi... Thử lại sau một chút nhé?
 error-not-found = Mình tìm khắp nơi mà không thấy gì từ link này. Có khi nào nội dung bị xóa rồi không?
+error-track-not-found = Mình tìm thấy bài hát rồi, nhưng không có chỗ nào để tải về, xin lỗi nha 🥺
 error-region-restricted = Xin lỗi nha, nội dung này bị chặn ở khu vực của mình nên mình không lấy được.
 error-age-restricted = Đây là nội dung 18+ và mình không truy cập được, xin lỗi nha 🙈
 error-download-canceled = Được rồi, mình đã dừng tải.
 error-generic = Ôi, có gì đó không ổn, xin lỗi nha.
 error-not-supported = Mình chưa biết cách tải từ link này, xin lỗi nha. Có khi đây là trang web chứ không phải tệp?
 error-rate-limited = Dịch vụ bảo mình đợi một chút. Bạn thử lại sau một phút nhé?
-error-queue-full = Mình đang có quá nhiều liên kết chờ rồi. Lát nữa bạn gửi lại liên kết này nhé?
+error-queue-full = Mình đang có quá nhiều link chờ rồi. Lát nữa bạn gửi lại link này nhé?
 error-preview-only = Mình chỉ tải được đoạn nghe thử 30 giây, không phải cả bài, xin lỗi nha.
 
 download-cancel = Mình hủy nhé! Đã dừng rồi.
@@ -201,7 +201,7 @@ support-success-tip =
 report-reply-required = Trả lời tin nhắn bị lỗi của mình bằng lệnh <code>/report</code> nhé.
 report-not-bot-message = Lệnh này chỉ dùng khi trả lời tin nhắn của mình 🐾
 report-success = Cảm ơn bạn đã báo lỗi! Mình đã gửi mọi thứ cho nhà phát triển, sẽ sớm xem xét nhé 🧡
-error-send-failed = Ôi, Telegram không nhận tệp này, có lẽ tệp bị hỏng rồi. Thử lại nhé?
+error-send-failed = Ôi, Telegram không nhận tệp này. Thử lại nhé?
 error-no-media-rights = Ôi, mình không được phép gửi media ở đây. Nhờ quản trị viên cấp quyền cho mình nhé, còn giờ mình có thể gửi riêng cho bạn.
 btn-get-in-dm = 📩 Nhận qua chat riêng
 dm-expired = Ôi, lâu quá nên mình không nhớ ở đây có gì nữa. Gửi lại link cho mình nhé?
@@ -215,3 +215,22 @@ status-retrying-access-denied-2 = Bị chặn truy cập rồi, mình đang tìm
 status-retrying-rate-limited-1 = Dịch vụ bảo đợi, mình im lặng một chút rồi thử lại nhé...
 status-downloading-1 = Mình đang tải, sẽ mất một chút thời gian...
 status-processing-1 = Tải xong rồi, mình chỉ còn ghép tệp lại thôi...
+
+# Tips after a download, see utils/tips.py
+tip-share = Bạn có thể gửi ảnh và video gần đây của mình vào bất kỳ chat nào: bắt đầu tin nhắn bằng <code>@{ $bot_username }</code> rồi chọn tệp.
+tip-save = Muốn giữ một tệp để dùng lại? Trả lời tệp đó bằng <code>/save tên</code>, rồi tìm lại trong /saves.
+tip-groups = Bạn có thể thêm mình vào nhóm: gửi link vào đó và mình sẽ gửi tệp cho mọi người.
+tip-playlist = Bạn có thể gửi link của cả album hoặc playlist, không chỉ một bài.
+tip-caption = Mình có thể thêm chú thích của tác giả vào bài đăng và cả dịch nó. Bật cho từng dịch vụ trong /settings.
+tip-raw = Mình có thể gửi ảnh từ X, Pinterest và Pixiv dưới dạng tệp, không nén. Bật trong /settings.
+tip-yt-audio = Với YouTube, bạn có thể chỉ lấy âm thanh: chọn audio trong menu dưới link.
+tip-yt-quality = Muốn tự chọn chất lượng video YouTube? Đổi kiểu menu trong /settings, mục YouTube.
+tip-yt-trim = Là nhà tài trợ, bạn có thể cắt video YouTube. Bật kiểu menu nâng cao trong /settings.
+tip-lossless = Mình có thể tìm bản lossless của bài hát. Bật trong /settings, nhưng không phải lúc nào cũng tìm được.
+tip-covers = Mình có thể gửi ảnh bìa bài hát thành tệp riêng. Bật trong /settings.
+tip-cancel = Playlist quá dài? <code>/cancel</code> sẽ dừng tải.
+tip-report = Tệp có vấn đề? Trả lời tệp đó bằng <code>/report</code>, mình sẽ báo cho nhà phát triển.
+tip-silent = Mình có thể gửi tệp không kèm âm báo. Tắt thông báo trong /settings.
+tips-btn-share = 📤 Gửi sang chat khác
+tips-btn-off = 🔕 Không hiện nữa
+tips-off = Đã tắt mẹo. Bạn có thể bật lại trong /settings

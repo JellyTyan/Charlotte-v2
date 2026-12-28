@@ -19,6 +19,12 @@ def get_i18n_error_message(code: ErrorCode, i18n: TranslatorRunner) -> str | Non
             return i18n.get("error-invalid-url")
         case ErrorCode.PRIVATE_CONTENT:
             return i18n.get("error-private-content")
+        case ErrorCode.LOGIN_REQUIRED:
+            return i18n.get("error-login-required")
+        case ErrorCode.NSFW_SPONSOR_ONLY:
+            return i18n.get("error-nsfw-sponsor-only")
+        case ErrorCode.NSFW_DISABLED:
+            return i18n.get("error-nsfw-disabled")
         case ErrorCode.LARGE_FILE:
             return i18n.get("error-large-file")
         case ErrorCode.NOT_ALLOWED:
@@ -34,6 +40,8 @@ def get_i18n_error_message(code: ErrorCode, i18n: TranslatorRunner) -> str | Non
             return i18n.get("error-queue-full")
         case ErrorCode.NOT_FOUND:
             return i18n.get("error-not-found")
+        case ErrorCode.TRACK_NOT_FOUND:
+            return i18n.get("error-track-not-found")
         case ErrorCode.REGION_RESTRICTED:
             return i18n.get("error-region-restricted")
         case ErrorCode.AGE_RESTRICTED:

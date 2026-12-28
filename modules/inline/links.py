@@ -55,6 +55,7 @@ from utils.hash_utils import url_hash
 logger = logging.getLogger(__name__)
 
 RESULT_PREFIX = "dl_"
+CACHED_PREFIX = "cached_"  # cached_<service>:…, Telegram sends the file itself, we only count it
 BUTTON_PREFIX = "inline_dl:"
 _active: set[str] = set()  # inline_message_ids being downloaded; one bot process, one event loop
 LINK_TTL = 24 * 3600  # the button under a sent message works as long
@@ -95,7 +96,7 @@ def _wait_button(link_id: str, text: str = "⏳") -> InlineKeyboardMarkup:
 def _cached_result(item: MediaContent, index: int, service: str, caption: str | None):
     if not item.telegram_file_id or item.is_nsfw:
         return None
-    result_id = f"cached_{index}"
+    result_id = f"{CACHED_PREFIX}{service}:{index}"
     title = re.sub(r"<[^>]+>", "", item.title or "").strip()[:100] or get_service_enum(service).value
     if item.type == MediaType.VIDEO:
         return InlineQueryResultCachedVideo(id=result_id, title=title, video_file_id=item.telegram_file_id, caption=caption)

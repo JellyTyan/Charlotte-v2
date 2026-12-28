@@ -56,7 +56,7 @@ desc-auto-caption = Vou conferir a mídia e adicionar uma descrição por conta 
 desc-auto-translate-titles = Vou traduzir as descrições dos vídeos para o seu idioma.
 desc-allow-playlists = Vou baixar playlists inteiras. Cuidado para não exagerar.
 desc-allow-nsfw = Permitir conteúdo NSFW neste chat.
-desc-lossless-mode = Vou tentar achar a versão Hi-Res da música. Não prometo que vou conseguir.
+desc-lossless-mode = Vou tentar achar a versão sem perdas da música. Não prometo que vou conseguir.
 
 setting-status-changed = { $is_enabled ->
         [true] Ativei *{ $setting_name }*!
@@ -89,8 +89,8 @@ btn-configure-services = ⚙️ Configurar serviços
 settings-select-service = Escolhe um serviço para configurar:
 settings-service-title = **Configurações de { $name }**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 Sem perdas (LOSSLESS)
+    *[false] ⚪ Sem perdas (LOSSLESS)
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 Serviço
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = Deixa eu te mandar notícias e novidades.
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 Assinatura do bot 🧡
+    *[false] ⚪ Assinatura do bot 🧡
 }
 desc-bot-sign = Vou incluir a assinatura «Charlotte 🧡» nas mídias. Dá para desativar de graça.
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 Dicas
+    *[false] ⚪ Dicas
+}
+desc-tips = De vez em quando, após um download, mostrar uma dica curta sobre o que sei fazer. Ela some sozinha em um minuto.
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 Links no texto
@@ -140,8 +146,8 @@ desc-experimental-features =
     As funções experimentais só funcionam nas versões recentes dos apps oficiais do Telegram e podem falhar em versões antigas ou apps de terceiros.
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 Mensagens temporárias
-    *[false] ⚪ Mensagens temporárias
+    [true] 🟢 Só você vê
+    *[false] ⚪ Só você vê
 }
 desc-ephemeral-messages = Vou enviar avisos temporários nos grupos que só você consegue ver. Se desativar, envio mensagens comuns que se apagam sozinhas.
 

@@ -55,9 +55,10 @@ class InlineMessage:
 
 
 def _input_media(item: MediaContent, as_document: bool, caption: str | None):
-    if as_document and item.type != MediaType.AUDIO and item.telegram_document_file_id:
-        return types.InputMediaDocument(media=item.telegram_document_file_id, caption=caption)
     file_id = item.telegram_file_id
+    # no file_id: Telegram refused the photo and has it only as a file
+    if (as_document or not file_id) and item.type != MediaType.AUDIO and item.telegram_document_file_id:
+        return types.InputMediaDocument(media=item.telegram_document_file_id, caption=caption)
     if not file_id:
         return None
     if item.type == MediaType.VIDEO:

@@ -1,8 +1,8 @@
 """Media database operations."""
 import logging
-from sqlalchemy import select, or_, delete, cast, String
+from sqlalchemy import select, or_, delete, update, cast, func, String
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import JSONB, insert
 from ..models import MediaCache
 from models.media_cache import MediaCacheDTO
 
@@ -68,6 +68,16 @@ async def upsert_media_cache(session: AsyncSession, dto: MediaCacheDTO) -> Media
 
     updated_obj = result.scalar_one()
     return MediaCacheDTO.model_validate(updated_obj, from_attributes=True)
+
+
+async def replace_file_id(session: AsyncSession, cache_key: str, old: str, new: str) -> None:
+    """Swap one Telegram file_id wherever the row mentions it, gallery items included."""
+    await session.execute(update(MediaCache).where(MediaCache.cache_key == cache_key).values(
+        telegram_file_id=func.replace(MediaCache.telegram_file_id, old, new),
+        telegram_document_file_id=func.replace(MediaCache.telegram_document_file_id, old, new),
+        data=cast(func.replace(cast(MediaCache.data, String), f'"{old}"', f'"{new}"'), JSONB),
+    ))
+    await session.commit()
 
 
 async def delete_media_cache(session: AsyncSession, cache_key: str) -> bool:

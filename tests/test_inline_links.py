@@ -14,6 +14,7 @@ import modules.services.tiktok.handler as tiktok
 import senders.media_sender as media_sender
 from models.errors import BotError, ErrorCode
 from models.media import MediaContent, MediaType
+from models.service_list import Services
 from models.settings import UserSettingsJson
 
 URL = 'https://www.tiktok.com/@a/video/123'
@@ -180,3 +181,48 @@ class InlineLinksTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await inline._safe_answer_inline(query, ['bad', 'a', 'b', 'c']), ['b', 'c'])
         await inline._safe_answer_inline(query, [], i18n=self.i18n)
         self.assertEqual(query.answer.await_args.kwargs['button'].start_parameter, 'inline')
+
+    async def test_file_sent_from_the_cache_by_telegram_is_counted(self):
+        item = MediaContent(MediaType.VIDEO, telegram_file_id='file', title='cat')
+        with patch.object(links, 'cache_check', AsyncMock(return_value=[item])):
+            result = (await self.results(URL))[0]
+        with patch.object(inline, 'log_download_event', AsyncMock()) as log:
+            for result_id in (result.id, 'cached_0', 'cached_unknown:0', 'cached_apple_music:0_ab'):
+                await inline.handle_chosen_inline_result(
+                    ChosenInlineResult(result_id=result_id, from_user=User(id=5, is_bot=False, first_name='a'), query=URL),
+                    self.db, self.i18n)
+        self.assertEqual([call.args for call in log.await_args_list],
+                         [(self.db, 5, Services.TIKTOK), (self.db, 5, Services.APPLE_MUSIC)])
+
+    async def search(self, query, saves=(), tracks=(), memes=(), recents=(), copied=None):
+        """Titles or file ids of the answer and the key of the button above it."""
+        def rows(items, kind):
+            return [NS(id=i, media_type=kind, telegram_file_id=f, label=f) for i, f in enumerate(items)]
+        music = AsyncMock(return_value=[
+            NS(telegram_file_id=f, cache_key=f, platform='spotify') for f in tracks])
+        event = NS(query=query, from_user=NS(id=5), bot=self.bot, offset='', answer=AsyncMock())
+        with patch.object(inline, 'search_user_saves', AsyncMock(return_value=rows(saves, 'gif'))), \
+             patch.object(inline, 'search_public_saves', AsyncMock(return_value=rows(memes, 'photo'))), \
+             patch.object(inline, 'search_cached_music', music), \
+             patch.object(inline, 'get_recent_downloads', AsyncMock(return_value=[
+                 {'file_id': f, 'media_type': 'video'} for f in recents])), \
+             patch.object(inline, 'cache_get', AsyncMock(return_value=copied)):
+            await inline.inline_main_handler(event, self.db, self.i18n)
+        files = [next(v for k, v in r if k.endswith('_file_id')) for r in event.answer.await_args.args[0]]
+        button = event.answer.await_args.kwargs['button']
+        return files, button and button.text, music
+
+    async def test_empty_query_shows_own_files_or_memes(self):
+        copied = {'file_id': 'copy', 'media_type': 'photo'}
+        files, button, _ = await self.search('', saves=['save', 'new'], memes=['meme'], recents=['new'], copied=copied)
+        self.assertEqual((files, button), (['copy', 'new', 'save'], 'inline-btn-help'))
+        self.assertEqual((await self.search('', memes=['meme']))[0], ['meme'])
+
+    async def test_text_searches_everything(self):
+        files, button, _ = await self.search('queen', saves=['save'], tracks=['song'], memes=['meme'])
+        self.assertEqual((files, button), (['save', 'song', 'meme'], None))
+        files, button, music = await self.search('qeen')
+        self.assertEqual((files, button), ([], 'inline-btn-nothing'))
+        self.assertEqual([c.kwargs.get('fuzzy', True) for c in music.await_args_list], [False, True])  # a typo is the last hope
+        self.assertEqual((await self.search('qu', tracks=['song'], memes=['meme']))[0], ['meme'])
+        self.assertEqual((await self.search('#music queen', tracks=['song'], memes=['meme']))[0], ['song'])

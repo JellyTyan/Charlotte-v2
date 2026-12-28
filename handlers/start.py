@@ -56,7 +56,7 @@ async def start_command(
         await sender.send(message, content, skip_reaction=True, service=data.get("service"), db_session=db_session)
         return None
 
-    if command.args and command.args != "inline":  # "inline": the button above empty inline results
+    if command.args and command.args != "inline":
         url_hash = command.args
 
         cached_data = await cache_get(f"inline_url:{url_hash}")
@@ -85,6 +85,13 @@ async def start_command(
 
         await db_session.commit()
         bot = await message.bot.me()
+
+        if command.args == "inline":  # the button above inline results
+            builder = InlineKeyboardBuilder()
+            builder.button(text=i18n.get("tips-btn-share"), switch_inline_query="")
+            return await message.answer(
+                i18n.get("inline-help", bot_username=bot.username), reply_markup=builder.as_markup(),
+            )
 
         builder = InlineKeyboardBuilder()
         builder.button(

@@ -20,9 +20,6 @@ class VideoFormatTests(unittest.IsolatedAsyncioTestCase):
                       send_document=AsyncMock(return_value=sent('document', 'd')),
                       download=AsyncMock(return_value=io.BytesIO(b'same bytes')),
                       get_file=AsyncMock(return_value=NS(file_path='/var/lib/telegram-bot-api/x/videos/file_1.mp4')))
-        sleep = patch.object(m.media_cache.asyncio, 'sleep', AsyncMock())
-        sleep.start()
-        self.addCleanup(sleep.stop)
 
     async def test_uploaded_once_in_requested_format(self):
         for as_document, ids in ((False, ('v', None)), (True, (None, 'd'))):
@@ -59,9 +56,10 @@ class VideoFormatTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await self.cache.restore(self.bot, [item], True))
         self.assertIsNone(item.telegram_document_file_id)
 
-    async def test_photos_are_left_alone(self):
+    async def test_original_picture_is_downloaded_again(self):
         photo = MediaContent(MediaType.PHOTO, telegram_file_id='p')
-        self.assertTrue(await self.cache.restore(self.bot, [photo], True))
+        self.assertTrue(await self.cache.restore(self.bot, [photo], False))
+        self.assertFalse(await self.cache.restore(self.bot, [photo], True))
         self.bot.download.assert_not_awaited()
 
     async def test_input_falls_back_to_the_known_format(self):

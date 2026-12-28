@@ -57,7 +57,9 @@ async def wait_for_media_task(
             critical=True,
         )
 
+    fast_until = loop.time() + 5  # most posts are ready in a few seconds, and a second of waiting is noticeable there
     while True:
+        pause = min(poll_interval, 0.3) if loop.time() < fast_until else poll_interval
         if loop.time() > deadline:
             raise await give_up(f"no result after {max_wait:.0f}s")
         if status_failures >= max_status_failures:
@@ -111,10 +113,10 @@ async def wait_for_media_task(
             logger.error(f"Error checking status for {task_id}: {e}")
 
         if cancel_event is None:
-            await asyncio.sleep(poll_interval)
+            await asyncio.sleep(pause)
         else:
             try:
-                await asyncio.wait_for(cancel_event.wait(), timeout=poll_interval)
+                await asyncio.wait_for(cancel_event.wait(), timeout=pause)
             except TimeoutError:
                 pass
 

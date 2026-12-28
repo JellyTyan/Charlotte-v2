@@ -26,7 +26,7 @@ saves-status-pending = ⏳ <i>Herkese açık arşiv için incelemeye gönderildi
 
 saves-btn-make-public = 🌐 Herkese aç
 saves-btn-make-private = 🔒 Özel yap
-saves-toast-public = Artık herkes bu memeyi aramada bulabilir!
+saves-toast-public = Artık herkes bu mimi aramada bulabilir!
 saves-toast-pending = İncelemeye gönderdim. Onaylanınca herkese açık aramada görünecek.
 saves-toast-private = Gizledim, artık sadece sen görebilirsin.
 
@@ -42,12 +42,12 @@ saves-missing-toast = Bu medyayı bulamadım. Acaba daha önce silindi mi?
 saves-mod-approved =
     <b>Kaydettiğin medya onaylandı!</b>
     
-    «<b>{ $label }</b>» adlı meme incelemeden geçti, artık herkes aramada bulabilir. 🎉
+    «<b>{ $label }</b>» adlı mim incelemeden geçti, artık herkes aramada bulabilir. 🎉
 
 saves-mod-rejected =
     <b>Yayımlama isteğin kabul edilmedi</b>
     
-    «<b>{ $label }</b>» adlı meme incelemeden geçemedi ama özel kayıtlarında duruyor. 🔒
+    «<b>{ $label }</b>» adlı mim incelemeden geçemedi ama özel kayıtlarında duruyor. 🔒
 
 copy-usage = Medyayı panoya kopyalamak için:
     Video, fotoğraf, GIF veya müzik içeren mesaja <code>/copy</code> komutuyla yanıt ver.
@@ -63,17 +63,17 @@ copy-copied = <b>Panoya kopyaladım!</b>
     
     <i>Panodaki medya bir saat saklanır</i>
 
-saves-banned-alert = Artık topluluğun arşivinde meme yayımlayamıyorsun.
+saves-banned-alert = Artık topluluğun arşivinde mim yayımlayamıyorsun.
 saves-mod-banned =
     <b>Erişimin kısıtlandı</b>
     
-    Yönetici, herkese açık arşive meme önermeni engelledi. Özel kayıtların sende kalacak. 🔒
+    Yönetici, herkese açık arşive mim önermeni engelledi. Özel kayıtların sende kalacak. 🔒
 
 saves-label-reserved = «<b>{ $label }</b>» adını kendi komutlarım için kullanıyorum. Başka bir ad seç!
 saves-label-trash = Ad fazla kısa ya da sadece sembollerden oluşuyor. Anlaşılır bir ad seç.
 saves-dupe-media = Bu dosya kayıtlı medyalarında «<b>{ $existing_label }</b>» adıyla zaten var.
-saves-dupe-public = Bu dosya herkese açık meme arşivinde zaten var!
-saves-rename-remoderation = Adını değiştirdim. Herkese açık aramada yeniden görünmeden önce memeyi tekrar incelemeye gönderdim.
+saves-dupe-public = Bu dosya herkese açık mim arşivinde zaten var!
+saves-rename-remoderation = Adını değiştirdim. Herkese açık aramada yeniden görünmeden önce mimi tekrar incelemeye gönderdim.
 
 saves-list-hint = Görüntülemek veya düzenlemek için kayıtlı bir medya seç:
 saves-card =

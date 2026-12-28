@@ -1,4 +1,4 @@
-saves-usage = Чтобы сохранить в медиатеку:
+saves-usage = Чтобы добавить в сохранёнки:
     Ответь на сообщение с видео, фото, гифкой или музыкой командой <code>/save &lt;название&gt;</code>
 
 saves-no-name = Укажи название для сохранёнки, например <code>/save котики</code>.
@@ -9,7 +9,7 @@ saves-no-media = Не нашла в этом сообщении подходящ
 
 saves-bot-only = Сохранить получится только то, что скачано через меня. Ответь <code>/save &lt;название&gt;</code> на моё сообщение.
 
-saves-limit-reached = Достигла лимита сохранёнок (<b>{ $current }/{ $limit }</b>). Удали лишнее через /saves?
+saves-limit-reached = Место для сохранёнок закончилось (<b>{ $current }/{ $limit }</b>). Удали лишнее через /saves?
 
 saves-saved = { $emoji } Сохранила как «<b>{ $label }</b>»!
 
@@ -30,11 +30,11 @@ saves-toast-public = Теперь мем видно всем в поиске!
 saves-toast-pending = Отправила на проверку. Как одобрят — появится в публичном поиске.
 saves-toast-private = Спрятала, теперь видно только тебе.
 
-saves-empty = Пока у тебя пусто в медиатеке.
+saves-empty = Сохранёнок у тебя пока нет.
 
     Чтобы добавить медиа, ответь на скачанное видео, фото или музыку командой <code>/save &lt;название&gt;</code>
 
-saves-header = <b>Твоя медиатека</b> ({ $count }):
+saves-header = <b>Твои сохранёнки</b> ({ $count }):
 
 saves-deleted-toast = Удалила из сохранёнок.
 saves-missing-toast = Не нашла этот элемент, может уже удалён?
@@ -92,7 +92,7 @@ saves-btn-delete = 🗑 Удалить
 saves-btn-back = ◀️ К списку
 saves-btn-close = ❌ Закрыть
 saves-btn-cancel = ◀️ Отмена
-saves-foreign-library = ❌ Это не твоя медиатека
+saves-foreign-library = ❌ Это не твои сохранёнки
 saves-preview-failed = Не удалось отправить превью.
 saves-rename-prompt =
     ✏️ <b>Переименование</b> «{ $label }»

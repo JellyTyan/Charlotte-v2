@@ -5,6 +5,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..models import Users, Chats, Statistics, MediaCache
 from .membership import _protected_user
 
+# Older events are deleted by tasks/scheduled.py, but only once a day: queries must filter too.
+STATS_DAYS = 90
+
 
 async def create_usage_log(session: AsyncSession, user_id: int, service_name: str, event_type: str, status: str) -> Statistics | None:
     statistics = Statistics(service_name=service_name, user_id=user_id, event_type=event_type, status=status)
@@ -12,44 +15,18 @@ async def create_usage_log(session: AsyncSession, user_id: int, service_name: st
     return statistics
 
 
-async def get_user_counts(session: AsyncSession):
-    now = datetime.datetime.now(datetime.timezone.utc)
-    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    yesterday = today - datetime.timedelta(days=1)
-    week_ago = now - datetime.timedelta(days=7)
-    month_ago = now - datetime.timedelta(days=30)
+async def get_user_counts(session: AsyncSession) -> dict[str, int]:
+    """People who downloaded something, by UTC calendar days (today included)."""
+    today = datetime.datetime.now(datetime.timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
 
-    results = {}
+    def people(first_day: int, *extra):
+        since = today - datetime.timedelta(days=first_day)
+        return func.count(func.distinct(Statistics.user_id)).filter(Statistics.event_time >= since, *extra)
 
-    # Сегодня
-    res = await session.execute(
-        select(func.count(func.distinct(Statistics.user_id)))
-        .where(Statistics.event_time >= today)
-    )
-    results["today"] = res.scalar()
-
-    # Вчера
-    res = await session.execute(
-        select(func.count(func.distinct(Statistics.user_id)))
-        .where(Statistics.event_time.between(yesterday, today - datetime.timedelta(microseconds=1)))
-    )
-    results["yesterday"] = res.scalar()
-
-    # За неделю
-    res = await session.execute(
-        select(func.count(func.distinct(Statistics.user_id)))
-        .where(Statistics.event_time >= week_ago)
-    )
-    results["week"] = res.scalar()
-
-    # За месяц
-    res = await session.execute(
-        select(func.count(func.distinct(Statistics.user_id)))
-        .where(Statistics.event_time >= month_ago)
-    )
-    results["month"] = res.scalar()
-
-    return results
+    row = (await session.execute(select(
+        people(0), people(1, Statistics.event_time < today), people(6), people(29),
+    ))).one()
+    return dict(zip(("today", "yesterday", "week", "month"), row, strict=True))
 
 
 async def get_top_services(session: AsyncSession, limit: int = 10):
@@ -58,6 +35,7 @@ async def get_top_services(session: AsyncSession, limit: int = 10):
             Statistics.service_name,
             func.count().label("usage_count")
         )
+        .where(Statistics.event_time >= func.now() - datetime.timedelta(days=STATS_DAYS))
         .group_by(Statistics.service_name)
         .order_by(desc("usage_count"))
         .limit(limit)
@@ -66,17 +44,27 @@ async def get_top_services(session: AsyncSession, limit: int = 10):
     return result.all()
 
 
-async def get_status_stats(session: AsyncSession):
-    query = select(
-        func.count().filter(Statistics.status == "success").label("complete_count"),
-        func.count().filter(Statistics.status == "failed_download").label("error_count")
-    )
-    result = await session.execute(query)
-    complete_count, error_count = result.one()
-    return {
-        "complete": complete_count,
-        "error": error_count
-    }
+async def get_request_stats(session: AsyncSession) -> dict:
+    """Request counts by UTC calendar days (today included). `previous` is None without data for a fair comparison."""
+    now = datetime.datetime.now(datetime.timezone.utc)
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    month, shift = today - datetime.timedelta(days=29), datetime.timedelta(days=30)
+    in_month = Statistics.event_time >= month
+    row = (await session.execute(select(
+        func.count().filter(Statistics.event_time >= today).label("today"),
+        func.count().filter(Statistics.event_time >= today - datetime.timedelta(days=6)).label("week"),
+        func.count().filter(in_month).label("month"),
+        # the same 30 days earlier, up to the same time of day: today is not over yet
+        func.count().filter(Statistics.event_time >= month - shift, Statistics.event_time < now - shift).label("previous"),
+        func.count().filter(in_month, Statistics.status == "failed_download").label("failed"),
+        func.min(Statistics.event_time).label("oldest"),
+        # ids are never reused, so the last one counts deleted events too (rolled back ones leave small gaps)
+        func.coalesce(func.max(Statistics.event_id), 0).label("all_time"),
+    ))).one()._asdict()
+    oldest = row.pop("oldest")
+    if oldest is None or oldest >= month - shift + datetime.timedelta(days=1):  # the admin cleaned that period
+        row["previous"] = None
+    return row
 
 
 async def get_premium_events_by_user(session: AsyncSession, user_id: int):
@@ -129,10 +117,11 @@ async def get_db_overview_stats(session: AsyncSession) -> dict:
     u = (await session.execute(select(
         count(),
         count(Users.created_at >= day_start), count(Users.created_at >= week_start), count(Users.created_at >= month_start),
+        # active (30 days) + silent + blocked = total: everyone is in exactly one group
         count(alive & or_(Users.last_used.is_(None), Users.last_used < today - datetime.timedelta(days=29))),
         count(~alive), count(~alive & _protected_user()),
-        count(Users.last_used >= today), count(Users.last_used >= today - datetime.timedelta(days=6)),
-        count(Users.last_used >= today - datetime.timedelta(days=29)),
+        count(alive & (Users.last_used >= today)), count(alive & (Users.last_used >= today - datetime.timedelta(days=6))),
+        count(alive & (Users.last_used >= today - datetime.timedelta(days=29))),
     ))).one()
 
     present = Chats.left_at.is_(None)
@@ -145,11 +134,8 @@ async def get_db_overview_stats(session: AsyncSession) -> dict:
         count(Chats.created_at >= month_start), count(~present),
     ))).one()
 
-    requests_today = (await session.execute(
-        select(func.count()).where(Statistics.event_time >= day_start)
-    )).scalar() or 0
-    languages = (await session.execute(  # people seen in the last 30 days; NULL = not seen since tracking began
-        select(Users.language_code, func.count()).where(Users.last_used >= today - datetime.timedelta(days=29))
+    languages = (await session.execute(  # active people only; NULL = uses the bot only in groups or Telegram did not say
+        select(Users.language_code, func.count()).where(alive, Users.last_used >= today - datetime.timedelta(days=29))
         .group_by(Users.language_code).order_by(func.count().desc())
     )).all()
     cache_by_type = dict((await session.execute(
@@ -159,10 +145,9 @@ async def get_db_overview_stats(session: AsyncSession) -> dict:
     return {
         "users": dict(zip(
             ("total", "new_today", "new_week", "new_month", "inactive", "blocked", "blocked_kept",
-             "seen_today", "seen_week", "seen_month"), u, strict=True)),
+             "active_today", "active_week", "active_month"), u, strict=True)),
         "chats": dict(zip(
             ("total", "present", "admin", "member", "muted", "unknown", "new_month", "left"), c, strict=True)),
-        "requests_today": requests_today,
         "languages": languages,
         "cache_by_type": cache_by_type,
         "total_cached": sum(cache_by_type.values()),

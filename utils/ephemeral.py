@@ -5,6 +5,7 @@ from aiogram.types import Message, EphemeralMessageParameters
 from aiogram.exceptions import TelegramBadRequest, TelegramAPIError
 
 logger = logging.getLogger(__name__)
+_deletions: set[asyncio.Task] = set()  # asyncio itself keeps only weak references to tasks
 
 
 def get_ephemeral_parameters(chat_id: int, user_id: int | None) -> EphemeralMessageParameters | None:
@@ -47,6 +48,12 @@ async def _auto_delete_message(msg: Message, delay: int) -> None:
         logger.debug(f"Failed to auto-delete message after {delay}s: {e}")
 
 
+def delete_later(msg: Message, delay: int) -> None:
+    task = asyncio.create_task(_auto_delete_message(msg, delay))
+    _deletions.add(task)
+    task.add_done_callback(_deletions.discard)
+
+
 async def send_smart_message(
     message: Message,
     text: str,
@@ -86,7 +93,7 @@ async def send_smart_message(
 
     # If sent in group without ephemeral, schedule auto-deletion with timeout
     if is_group and timeout and timeout > 0:
-        asyncio.create_task(_auto_delete_message(sent, timeout))
+        delete_later(sent, timeout)
 
     return sent
 

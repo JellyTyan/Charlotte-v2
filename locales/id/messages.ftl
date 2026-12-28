@@ -30,18 +30,14 @@ msg-help =
       • Instagram (Reels dan postingan)
       • Twitter / X (video dan gambar)
       • Reddit (semua media dalam postingan)
-      • BlueSky, Twitch, NicoVideo
 
     <b>Seni:</b>
       • Pixiv
       • Pinterest
     </blockquote>
 
-    🔍 <b>Mode inline (bisa dipakai di chat mana saja):</b>
-      • <code>@{ $bot_username } &lt;teks&gt;</code> — cari gambar dan meme (atau cukup <code>@{ $bot_username } </code> untuk yang terbaru)
-      • <code>@{ $bot_username } #music &lt;lagu&gt;</code> — cari musik
-      • <code>@{ $bot_username } #saved &lt;teks&gt;</code> — cari media tersimpan pribadi
-      • <code>@{ $bot_username } paste</code> — tempel media yang disalin (disimpan selama satu jam)
+    🔍 <b>Langsung di chat mana saja:</b>
+    { inline-rules }
     <i>Untuk menyimpan media dariku ke perpustakaan, balas dengan <code>/save &lt;nama&gt;</code>.</i>
 
     Kirim saja link-nya, sisanya biar aku yang urus.
@@ -51,8 +47,8 @@ added-to-queue = Kamu sudah kumasukkan ke antrean, masih ada { $count } di depan
 starting-download = Aku mulai mengunduh! 🚀
 invalid-callback = Ups, tombol ini sudah nggak berfungsi, maaf ya.
 url-expired = Link-nya sudah kedaluwarsa. Kirim yang baru, ya?
-setting-changed = Sudah! *{ $setting }* sekarang { $status }.
-premium-granted = Hore, kamu dapat premium gratis! Unduh sepuasnya 🎉
+setting-changed = Sudah! *{ $setting }*: { $status }
+premium-granted = Hore, kamu jadi Sponsor gratis! Unduh sepuasnya 🎉
 
 
 # System & Payment
@@ -67,9 +63,9 @@ payment-invalid-format = Ups, format datanya nggak sesuai.
 payment-link-expired = Link-nya sudah kedaluwarsa. Coba lagi, ya.
 payment-success-download = Makasih sudah mendukungku! Aku mulai mengunduh...
 payment-error-refund = Aku nggak berhasil memproses permintaanmu, maaf ya. Dananya sudah kukembalikan...
-premium-expired = Premium Sponsor-mu sudah berakhir. Kamu bisa memperpanjangnya kapan saja 🌟
+premium-expired = Masa Sponsor-mu sudah berakhir. Kamu bisa memperpanjangnya kapan saja 🌟
 bot-ad-disable-alert = Untuk mematikan iklan bot, kamu perlu status Sponsor yang aktif (100 Bintang).
-download-failed-refund = Aku nggak berhasil mengunduh, maaf ya. Dananya sudah kukembalikan.
+download-failed-refund = Aku nggak berhasil mengunduh, maaf ya. Bintangmu sudah kukembalikan.
 not-your-request = Ini bukan permintaanmu.
 action-cancelled = Dibatalkan.
 banned-global = Kamu diblokir di semua chat.
@@ -100,23 +96,27 @@ yt-label-duration = Durasi: { $duration }
 
 btn-add-group = ➕ Tambahkan ke grup
 btn-my-settings = ⚙️ Pengaturanku
-already-downloading = Aku sudah mengunduh untukmu, tunggu sebentar ya 🐾
+already-downloading = Aku lagi mengunduh sesuatu untukmu, tunggu sebentar ya 🐾
 
 
 # Errors
 error-invalid-url = Ups, ada yang nggak beres dengan link ini 🥺
 error-private-content = Maaf ya, konten ini privat jadi aku nggak bisa mengaksesnya.
-error-large-file = Besar sekali filenya... Aku belum bisa mengirim file sebesar ini, maaf ya 😔
+error-login-required = Ini cuma terlihat setelah masuk akun, sedangkan aku nggak pakai akun, maaf ya.
+error-nsfw-sponsor-only = Ini konten 18+, aku cuma mengirimnya ke Sponsor.
+error-nsfw-disabled = Konten 18+ dimatikan di chat ini. Bisa dinyalakan di /settings.
+error-large-file = Filenya terlalu besar: aku bisa sampai 100 MB, atau 1 GB untuk Sponsor 😔
 error-not-allowed = Maaf ya, fitur ini dimatikan di pengaturan chat ini.
 error-internal = Ups, ada yang rusak di sisiku... Mau coba lagi nanti?
 error-not-found = Aku sudah mencari ke mana-mana, tapi nggak menemukan apa pun dari link ini. Jangan-jangan sudah dihapus?
+error-track-not-found = Lagunya ketemu, tapi nggak ada tempat untuk mengunduhnya, maaf ya 🥺
 error-region-restricted = Maaf ya, konten ini diblokir di wilayahku, jadi aku nggak bisa mengambilnya.
 error-age-restricted = Ini konten 18+ dan aku nggak bisa mengaksesnya, maaf ya 🙈
 error-download-canceled = Oke, unduhannya sudah kuhentikan.
 error-generic = Ups, ada yang nggak beres, maaf ya.
 error-not-supported = Aku belum bisa mengunduh dari link ini, maaf ya. Mungkin ini halaman web, bukan filenya?
 error-rate-limited = Layanannya memintaku menunggu sebentar. Mau coba lagi satu menit lagi?
-error-queue-full = Sudah terlalu banyak tautan di antreanku. Kirim yang ini lagi nanti, ya?
+error-queue-full = Sudah terlalu banyak link di antreanku. Kirim yang ini lagi nanti, ya?
 error-preview-only = Aku cuma berhasil mengunduh cuplikan 30 detik, bukan lagu lengkapnya, maaf ya.
 
 download-cancel = Aku batalkan! Sudah berhenti.
@@ -201,7 +201,7 @@ support-success-tip =
 report-reply-required = Balas pesanku yang bermasalah dengan perintah <code>/report</code>.
 report-not-bot-message = Perintah ini hanya berfungsi saat membalas pesanku 🐾
 report-success = Makasih sudah melapor! Sudah kusampaikan semuanya ke pengembang, nanti kami cek 🧡
-error-send-failed = Ups, Telegram menolak file ini, sepertinya rusak. Mau coba lagi?
+error-send-failed = Ups, Telegram menolak file ini. Mau coba lagi?
 error-no-media-rights = Ups, aku nggak diizinkan mengirim media di sini. Minta admin memberiku izin, sementara itu aku bisa kirim lewat chat pribadi.
 btn-get-in-dm = 📩 Terima di chat pribadi
 dm-expired = Ups, aku sudah lupa apa yang ada di sini, sudah terlalu lama. Kirim link-nya lagi, ya?
@@ -215,3 +215,22 @@ status-retrying-access-denied-2 = Aksesnya ditutup, aku cari jalan lain...
 status-retrying-rate-limited-1 = Layanannya memintaku menunggu, aku diam sebentar lalu coba lagi...
 status-downloading-1 = Aku sedang mengunduh, butuh sedikit waktu...
 status-processing-1 = Sudah kuunduh, tinggal merakit filenya...
+
+# Tips after a download, see utils/tips.py
+tip-share = Foto dan video terbaru dariku bisa kamu kirim ke chat mana pun: awali pesan dengan <code>@{ $bot_username }</code> lalu pilih file.
+tip-save = Mau menyimpan file agar mudah dicari? Balas file itu dengan <code>/save nama</code>, lalu temukan di /saves.
+tip-groups = Kamu bisa menambahkanku ke grup: kirim link di sana dan aku akan mengirim filenya ke semua orang.
+tip-playlist = Kamu bisa mengirim link satu album atau playlist penuh, bukan cuma satu lagu.
+tip-caption = Aku bisa menambahkan keterangan dari pembuat postingan, bahkan menerjemahkannya. Aktifkan per layanan di /settings.
+tip-raw = Gambar dari X, Pinterest, dan Pixiv bisa kukirim sebagai file tanpa kompresi. Aktifkan di /settings.
+tip-yt-audio = Dari YouTube kamu bisa ambil suaranya saja: pilih audio di menu bawah link.
+tip-yt-quality = Mau memilih sendiri kualitas video YouTube? Ubah tampilan menu di /settings, bagian YouTube.
+tip-yt-trim = Sebagai sponsor, kamu bisa memotong video YouTube. Aktifkan tampilan menu lanjutan di /settings.
+tip-lossless = Aku bisa mencari versi lossless sebuah lagu. Aktifkan di /settings, tapi tidak selalu ketemu.
+tip-covers = Aku bisa mengirim sampul lagu sebagai file terpisah. Aktifkan di /settings.
+tip-cancel = Playlist ternyata terlalu panjang? <code>/cancel</code> menghentikan unduhan.
+tip-report = Ada masalah dengan file? Balas dengan <code>/report</code> dan akan kusampaikan ke pengembang.
+tip-silent = Aku bisa mengirim file tanpa suara notifikasi. Matikan notifikasi di /settings.
+tips-btn-share = 📤 Kirim ke chat lain
+tips-btn-off = 🔕 Jangan tampilkan
+tips-off = Tips dimatikan. Kamu bisa menyalakannya lagi di /settings

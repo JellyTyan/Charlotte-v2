@@ -56,7 +56,7 @@ desc-auto-caption = Comprobaré y añadiré descripción al contenido automátic
 desc-auto-translate-titles = Traduciré las descripciones de los vídeos a tu idioma.
 desc-allow-playlists = Descargar listas de reproducción enteras — con cuidado.
 desc-allow-nsfw = Permitir contenido NSFW en este chat.
-desc-lossless-mode = Intentaré buscar una versión Hi-Res de la canción. No prometo que funcione.
+desc-lossless-mode = Intentaré buscar una versión sin pérdida de la canción. No prometo que funcione.
 
 setting-status-changed = { $is_enabled ->
     [true] ¡Activé *{ $setting_name }*!
@@ -89,8 +89,8 @@ btn-configure-services = ⚙️ Configurar servicios
 settings-select-service = Elige un servicio para configurar:
 settings-service-title = **Ajustes de { $name }**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 Sin pérdida (LOSSLESS)
+    *[false] ⚪ Sin pérdida (LOSSLESS)
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 Servicio
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = Permitir que te envíe noticias y novedades.
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 Firma del bot 🧡
+    *[false] ⚪ Firma del bot 🧡
 }
 desc-bot-sign = Añadir la firma «Charlotte 🧡» a los archivos. Desactivarlo es totalmente gratis.
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 Consejos
+    *[false] ⚪ Consejos
+}
+desc-tips = Mostrar de vez en cuando, tras una descarga, un consejo breve sobre lo que sé hacer. Desaparece solo en un minuto.
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 Enlaces en el texto
@@ -140,10 +146,10 @@ desc-experimental-features =
     Las funciones experimentales solo funcionan en aplicaciones oficiales recientes de Telegram y pueden comportarse de forma inestable en clientes antiguos o de terceros.
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 Mensajes efímeros
-    *[false] ⚪ Mensajes efímeros
+    [true] 🟢 Solo visible para ti
+    *[false] ⚪ Solo visible para ti
 }
-desc-ephemeral-messages = Enviar avisos de servicio en grupos como mensajes efímeros visibles solo para ti. Si está desactivado — envío mensajes normales con borrado automático.
+desc-ephemeral-messages = Los avisos de servicio en grupos solo los ves tú. Si está desactivado — envío mensajes normales con borrado automático.
 btn-chat-banned-users = 🚫 Lista de bloqueados
 desc-chat-banned-users = Administrar usuarios bloqueados en este chat.
 cban-usage = Especifica el ID de usuario o responde a su mensaje: <code>/cban &lt;user_id&gt;</code>

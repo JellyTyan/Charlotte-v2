@@ -56,7 +56,7 @@ desc-auto-caption = 미디어를 직접 확인하고 설명을 붙일게.
 desc-auto-translate-titles = 영상 설명을 네 언어로 번역할게.
 desc-allow-playlists = 플레이리스트 전체를 다운로드할게. 사용할 때 조심해.
 desc-allow-nsfw = 이 채팅에서 NSFW 콘텐츠 허용.
-desc-lossless-mode = 곡의 Hi-Res 버전을 찾아볼게. 찾을 수 있을지는 모르겠어.
+desc-lossless-mode = 곡의 무손실 버전을 찾아볼게. 찾을 수 있을지는 모르겠어.
 
 setting-status-changed = { $is_enabled ->
     [true] *{ $setting_name }* 설정을 켰어!
@@ -89,8 +89,8 @@ btn-configure-services = ⚙️ 서비스 설정
 settings-select-service = 설정할 서비스를 골라 줘:
 settings-service-title = **{ $name } 설정**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 무손실 (LOSSLESS)
+    *[false] ⚪ 무손실 (LOSSLESS)
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 서비스
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = 새 소식과 업데이트를 보낼 수 있게 해 줘.
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 봇 서명 🧡
+    *[false] ⚪ 봇 서명 🧡
 }
 desc-bot-sign = 미디어에 ‘Charlotte 🧡’ 서명을 붙여. 무료로 끌 수 있어.
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 팁
+    *[false] ⚪ 팁
+}
+desc-tips = 다운로드 후 가끔 내가 할 수 있는 일을 짧게 알려 줄게. 1분 뒤에 저절로 사라져.
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 메시지 속 링크
@@ -140,8 +146,8 @@ desc-experimental-features =
     실험 기능은 최신 공식 Telegram 앱에서만 작동하고, 오래된 버전이나 타사 앱에서는 불안정할 수 있어.
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 일시적 메시지
-    *[false] ⚪ 일시적 메시지
+    [true] 🟢 너에게만 보임
+    *[false] ⚪ 너에게만 보임
 }
 desc-ephemeral-messages = 그룹에서 안내 메시지를 너만 볼 수 있는 일시적 메시지로 보낼게. 끄면 자동으로 삭제되는 일반 메시지를 보낼게.
 

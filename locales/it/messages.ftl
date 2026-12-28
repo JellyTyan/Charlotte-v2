@@ -30,18 +30,14 @@ msg-help =
       • Instagram (Reels e post)
       • Twitter / X (video e immagini)
       • Reddit (tutti i contenuti multimediali dei post)
-      • BlueSky, Twitch, NicoVideo
     
     <b>Arte:</b>
       • Pixiv
       • Pinterest
     </blockquote>
     
-    🔍 <b>Modalità inline (funziona in qualsiasi chat):</b>
-      • <code>@{ $bot_username } &lt;testo&gt;</code> — cerca immagini e meme (oppure solo <code>@{ $bot_username } </code> per i più recenti)
-      • <code>@{ $bot_username } #music &lt;brano&gt;</code> — cerca musica
-      • <code>@{ $bot_username } #saved &lt;testo&gt;</code> — cerca nei tuoi contenuti salvati
-      • <code>@{ $bot_username } paste</code> — incolla un contenuto copiato (rimane negli appunti per un'ora)
+    🔍 <b>Direttamente in qualsiasi chat:</b>
+    { inline-rules }
     <i>Per salvare un contenuto che ti ho inviato nella libreria, rispondi con <code>/save &lt;nome&gt;</code>.</i>
     
     Mandami un link, al resto penso io.
@@ -51,8 +47,8 @@ added-to-queue = Ti ho messo in coda, ce ne sono ancora { $count } prima di te.
 starting-download = Comincio a scaricare! 🚀
 invalid-callback = Ops, questo pulsante non funziona più, scusa.
 url-expired = Il link è scaduto nel frattempo. Me ne mandi uno nuovo?
-setting-changed = Fatto! *{ $setting }* ora è { $status }.
-premium-granted = Evviva, hai accesso al premium gratis! Scarica quanto vuoi. 🎉
+setting-changed = Fatto! *{ $setting }*: { $status }
+premium-granted = Evviva, hai ricevuto gratis i vantaggi da sostenitore! Scarica quanto vuoi. 🎉
 
 
 # System & Payment
@@ -67,9 +63,9 @@ payment-invalid-format = Ops, non riconosco il formato dei dati.
 payment-link-expired = Il link è scaduto, scusa. Riprova.
 payment-success-download = Grazie per il sostegno! Comincio a scaricare...
 payment-error-refund = Non sono riuscita a gestire la richiesta, scusa. Ti ho rimborsato...
-premium-expired = Il tuo Premium da sostenitore è scaduto. Puoi rinnovarlo quando vuoi. 🌟
+premium-expired = Il tuo periodo da sostenitore è scaduto. Puoi rinnovarlo quando vuoi. 🌟
 bot-ad-disable-alert = Per disattivare la pubblicità del bot, ti serve un periodo di sostegno attivo (100 Stelle).
-download-failed-refund = Non sono riuscita a scaricare, scusa. Ti ho rimborsato.
+download-failed-refund = Non sono riuscita a scaricare, scusa. Ti ho restituito le Stelle.
 not-your-request = Questa richiesta non è tua.
 action-cancelled = Ho annullato tutto.
 banned-global = Il tuo accesso è bloccato in tutte le chat.
@@ -106,10 +102,14 @@ already-downloading = Sto già scaricando per te, aspetta un pochino. 🐾
 # Errors
 error-invalid-url = Ops, qualcosa non va con questo link. 🥺
 error-private-content = Scusa, questo contenuto è privato e non riesco ad accedervi.
-error-large-file = Che file enorme... Non riesco ancora a inviare file così grandi, scusa. 😔
+error-login-required = Questo si vede solo dopo l'accesso a un account, e io entro senza, scusa.
+error-nsfw-sponsor-only = È un contenuto 18+, lo mando solo ai sostenitori.
+error-nsfw-disabled = In questa chat i contenuti 18+ sono disattivati. Si possono attivare in /settings.
+error-large-file = Il file è troppo grande: arrivo a 100 MB, o a 1 GB per i sostenitori. 😔
 error-not-allowed = Scusa, questa funzione è disattivata nelle impostazioni della chat.
 error-internal = Ops, si è rotto qualcosa dentro di me... Riprovi tra un po'?
 error-not-found = Ho cercato dappertutto, ma non ho trovato nulla a questo link. Non è che l'hanno cancellato?
+error-track-not-found = Ho trovato il brano, ma non c'è nessun posto da cui scaricarlo, scusa 🥺
 error-region-restricted = Scusa, questo contenuto è bloccato nella mia regione e non riesco a recuperarlo.
 error-age-restricted = È un contenuto per maggiorenni e non riesco ad accedervi, scusa. 🙈
 error-download-canceled = Va bene, ho fermato il download.
@@ -201,7 +201,7 @@ support-success-tip =
 report-reply-required = Rispondi con <code>/report</code> al mio messaggio in cui qualcosa è andato storto.
 report-not-bot-message = Questo comando funziona solo in risposta ai miei messaggi. 🐾
 report-success = Grazie per la segnalazione! Ho raccontato tutto a chi mi sviluppa, presto ci daremo un'occhiata. 🧡
-error-send-failed = Ops, Telegram non ha accettato questo file. Forse è danneggiato. Riprovi?
+error-send-failed = Ops, Telegram non ha accettato questo file. Riprovi?
 error-no-media-rights = Ops, qui non mi lasciano inviare contenuti multimediali. Chiedi agli amministratori di darmi il permesso, intanto posso mandarteli in privato.
 btn-get-in-dm = 📩 Ricevi in privato
 dm-expired = Ops, è passato troppo tempo e non mi ricordo più cosa c'era qui. Mi rimandi il link?
@@ -215,3 +215,22 @@ status-retrying-access-denied-2 = Mi hanno bloccato l'accesso, cerco un'altra st
 status-retrying-rate-limited-1 = Il servizio mi chiede di aspettare. Sto un pochino zitta e poi riprovo...
 status-downloading-1 = Sto scaricando, ci vorrà un pochino...
 status-processing-1 = Ho scaricato tutto, mi resta solo da assemblare il file...
+
+# Tips after a download, see utils/tips.py
+tip-share = Puoi inviare le mie foto e i miei video recenti in qualsiasi chat: inizia un messaggio con <code>@{ $bot_username }</code> e scegli un file.
+tip-save = Vuoi tenere un file a portata di mano? Rispondi con <code>/save nome</code> e ritrovalo poi in /saves.
+tip-groups = Puoi aggiungermi a un gruppo: mandate lì i link e invierò i file a tutti.
+tip-playlist = Puoi inviare il link di un intero album o di una playlist, non solo di un brano.
+tip-caption = Posso aggiungere ai post la didascalia dell'autore e persino tradurla. Si attiva per ogni servizio in /settings.
+tip-raw = Posso inviare le immagini di X, Pinterest e Pixiv come file, senza compressione. Si attiva in /settings.
+tip-yt-audio = Da YouTube puoi prendere solo l'audio: sceglilo nel menu sotto il link.
+tip-yt-quality = Vuoi scegliere la qualità dei video di YouTube? Cambia lo stile del menu in /settings, sezione YouTube.
+tip-yt-trim = Come sponsor puoi tagliare i video di YouTube. Attiva il menu avanzato in /settings.
+tip-lossless = Posso cercare una versione lossless di un brano. Si attiva in /settings, ma non sempre la trovo.
+tip-covers = Posso inviare la copertina del brano come file separato. Si attiva in /settings.
+tip-cancel = La playlist è troppo lunga? <code>/cancel</code> ferma il download.
+tip-report = Qualcosa non va con un file? Rispondi con <code>/report</code> e lo dirò allo sviluppatore.
+tip-silent = Posso inviare i file senza suono di notifica. Disattiva le notifiche in /settings.
+tips-btn-share = 📤 Invia in un'altra chat
+tips-btn-off = 🔕 Non mostrare
+tips-off = Suggerimenti disattivati. Puoi riattivarli in /settings

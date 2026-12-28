@@ -56,7 +56,7 @@ desc-auto-caption = Ich prüfe und füge automatisch Beschreibungen zu Medien hi
 desc-auto-translate-titles = Übersetze Videobeschreibungen in deine Sprache.
 desc-allow-playlists = Ganze Playlists herunterladen — sei vorsichtig damit.
 desc-allow-nsfw = NSFW-Inhalte in diesem Chat erlauben.
-desc-lossless-mode = Ich versuche, eine Hi-Res-Version des Tracks zu finden. Keine Garantie.
+desc-lossless-mode = Ich versuche, eine verlustfreie Version des Tracks zu finden. Keine Garantie.
 
 setting-status-changed = { $is_enabled ->
     [true] *{ $setting_name }* aktiviert!
@@ -87,10 +87,10 @@ current-status = Aktueller Status: { $status }
 
 btn-configure-services = ⚙️ Dienste konfigurieren
 settings-select-service = Wähle einen Dienst zur Konfiguration:
-settings-service-title = **{ $name } Einstellungen**
+settings-service-title = **Einstellungen für { $name }**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 Verlustfrei (LOSSLESS)
+    *[false] ⚪ Verlustfrei (LOSSLESS)
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 Dienst
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = Erlaube mir, dir Neuigkeiten und Updates zu senden.
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 Bot-Signatur 🧡
+    *[false] ⚪ Bot-Signatur 🧡
 }
 desc-bot-sign = Signatur „Charlotte 🧡“ zu Medien hinzufügen. Deaktivieren ist kostenlos.
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 Tipps
+    *[false] ⚪ Tipps
+}
+desc-tips = Ab und zu nach einem Download einen kurzen Tipp zeigen, was ich kann. Er verschwindet nach einer Minute von selbst.
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 Links im Text
@@ -140,10 +146,10 @@ desc-experimental-features =
     Experimentelle Funktionen funktionieren nur in neueren offiziellen Telegram-Apps und können sich in älteren oder Drittanbieter-Clients instabil verhalten.
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 Vergängliche Nachrichten
-    *[false] ⚪ Vergängliche Nachrichten
+    [true] 🟢 Nur für dich sichtbar
+    *[false] ⚪ Nur für dich sichtbar
 }
-desc-ephemeral-messages = Servicenachrichten in Gruppen als vergängliche Nachrichten senden, die nur für dich sichtbar sind. Wenn aus — normale Nachrichten mit automatischer Löschung.
+desc-ephemeral-messages = Servicenachrichten in Gruppen siehst nur du. Wenn aus — normale Nachrichten mit automatischer Löschung.
 btn-chat-banned-users = 🚫 Chat-Sperrliste
 desc-chat-banned-users = Benutzer verwalten, die in diesem Chat gesperrt sind.
 cban-usage = Gib die Benutzer-ID an oder antworte auf eine Nachricht: <code>/cban &lt;user_id&gt;</code>
@@ -157,4 +163,4 @@ cunban-not-banned = Benutzer <code>{ $user_id }</code> ist in diesem Chat nicht 
 cunban-success = Benutzer <code>{ $user_id }</code> wurde in diesem Chat entsperrt.
 cbanlist-empty = Keine gesperrten Benutzer in diesem Chat.
 cbanlist-title = <b>Chat-Sperrliste:</b>
-btn-unban-user = ❌ Entsperren { $user_id }
+btn-unban-user = ❌ { $user_id } entsperren

@@ -33,8 +33,12 @@ _IGNORABLE_TG_ERRORS = (
 _EXPECTED_CODES = {
     ErrorCode.QUEUE_FULL,
     ErrorCode.NOT_FOUND,
+    ErrorCode.TRACK_NOT_FOUND,
     ErrorCode.AGE_RESTRICTED,
     ErrorCode.PRIVATE_CONTENT,
+    ErrorCode.LOGIN_REQUIRED,
+    ErrorCode.NSFW_SPONSOR_ONLY,
+    ErrorCode.NSFW_DISABLED,
     ErrorCode.REGION_RESTRICTED,
     ErrorCode.INVALID_URL,
     ErrorCode.LARGE_FILE,

@@ -1,6 +1,7 @@
 from aiogram import Router
 from middlewares.service_block import ServiceBlockMiddleware
 from middlewares.reaction import ReactionMiddleware
+from utils.tips import TipsMiddleware
 
 from .youtube.handler import youtube_router
 from .ytmusic.handler import ytmusic_router
@@ -34,3 +35,7 @@ service_router.include_router(pinterest_router)
 service_router.include_router(insta_router)
 service_router.include_router(deezer_router)
 service_router.include_router(apple_router)
+
+for router in service_router.sub_routers:
+    if router is not youtube_router:  # its handler only shows a menu, the download itself asks for a tip
+        router.message.middleware(TipsMiddleware(router.name))

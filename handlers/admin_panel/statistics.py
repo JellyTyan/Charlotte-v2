@@ -7,7 +7,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
 from aiogram.exceptions import TelegramBadRequest
 from sqlalchemy.ext.asyncio import AsyncSession
-from storage.db.repositories.statistics import get_user_counts, get_top_services, get_status_stats, get_premium_and_donation_stats, get_db_overview_stats, get_cache_counts_by_service
+from storage.db.repositories.statistics import get_user_counts, STATS_DAYS, get_top_services, get_request_stats, get_premium_and_donation_stats, get_db_overview_stats, get_cache_counts_by_service
 from storage.db.repositories.premium import get_active_timed_sponsors
 from storage.cache.redis_client import cache_get
 from tasks import membership_check
@@ -21,7 +21,7 @@ logger = logging.getLogger("handlers.admin")
 @admin_router.callback_query(lambda c: c.data == "admin_panel_statistic")
 async def admin_panel_stats(callback: CallbackQuery, state: FSMContext, db_session: AsyncSession):
     dl = await get_user_counts(db_session)
-    status_stats = await get_status_stats(db_session)
+    r = await get_request_stats(db_session)
     o = await get_db_overview_stats(db_session)
     u, c = o["users"], o["chats"]
     last_check = await cache_get(LAST_CHECK_KEY)
@@ -29,47 +29,61 @@ async def admin_panel_stats(callback: CallbackQuery, state: FSMContext, db_sessi
     def pct(part, whole):
         return f"{part / whole * 100:.0f}%" if whole else "—"
 
-    total_requests = status_stats["complete"] + status_stats["error"]
-    no_dm = (
-        f"\n  └ 👥 never opened DM: {last_check['no_dm']:,} (check {_fmt_check_date(last_check)})"
-        if last_check else ""
-    )
-    blocked_kept = f", {u['blocked_kept']} kept: banned/donors/premium" if u["blocked_kept"] else ""
+    trend = ""
+    if r["previous"]:
+        change = round((r["month"] / r["previous"] - 1) * 100)
+        trend = f" ({'▲' if change > 0 else '▼'} {abs(change)}% vs previous 30)" if change else " (same as previous 30)"
     unknown = f" · ❔ {c['unknown']}" if c["unknown"] else ""
+    blocked_kept = f", except {u['blocked_kept']} banned/donors/premium" if u["blocked_kept"] else ""
     cache_types = " · ".join(f"{t} {n:,}" for t, n in o["cache_by_type"].items())
-    # client languages of people seen in 30 days, base code (pt-br → pt); * = no translation yet
-    langs: dict[str, int] = {}
-    for code, n in o["languages"]:
-        key = code.split("-")[0].lower() if code else "?"
-        langs[key] = langs.get(key, 0) + n
-    translated = set(os.listdir("locales"))
-    languages = " · ".join(
-        f"{k}{'' if k in translated or k == '?' else '*'} {n}" for k, n in sorted(langs.items(), key=lambda x: -x[1])[:12]
+    check = (
+        f"🔍 Full check {_fmt_check_date(last_check)}: {last_check['no_dm']:,} users never opened a DM with the bot"
+        if last_check else "🔍 Full check: never"
     )
 
     text = (
-        "📊 <b>Global Statistics</b>\n\n"
+        "📊 <b>Global Statistics</b>\n"
+        "<i>Days are counted in UTC and include today</i>\n\n"
         f"👤 <b>Users: {u['total']:,}</b>\n"
-        f"  ├ 🆕 new: {u['new_today']} today · {u['new_week']} week · {u['new_month']} month\n"
-        f"  ├ 💤 inactive 30d+: {u['inactive']:,} ({pct(u['inactive'], u['total'])})\n"
-        f"  {'├' if last_check else '└'} 🚫 blocked the bot: {u['blocked']:,} ({pct(u['blocked'], u['total'])}{blocked_kept})"
-        f"{no_dm}\n\n"
-        f"💬 <b>Chats (known): {c['total']:,}</b>\n"
-        f"  ├ ✅ bot present: {c['present']} (👑 {c['admin']} · 👤 {c['member']} · 🔇 {c['muted']}{unknown})\n"
-        f"  ├ 🆕 this month: {c['new_month']}\n"
-        f"  └ 🚪 kicked / left: {c['left']}\n\n"
-        f"🔥 <b>Seen</b> (any action): {u['seen_today']} today · {u['seen_week']} 7d · {u['seen_month']} 30d\n"
-        f"🌐 <b>Languages</b> (30d, * = not translated): {languages}\n"
-        f"📥 <b>Downloaders</b>: {dl['today']} today · {dl['yesterday']} yesterday · {dl['week']} 7d · {dl['month']} 30d\n\n"
-        f"📨 <b>Requests (90 d): {total_requests:,}</b> · today {o['requests_today']:,}\n"
-        f"  ✅ {pct(status_stats['complete'], total_requests)} · ❌ {pct(status_stats['error'], total_requests)}\n\n"
-        f"💾 <b>Cache: {o['total_cached']:,}</b> files\n"
+        f"  ├ 🟢 active in 30 days: {u['active_month']:,} ({pct(u['active_month'], u['total'])})\n"
+        f"  ├ 💤 silent for longer: {u['inactive']:,} ({pct(u['inactive'], u['total'])})\n"
+        f"  └ 🚫 blocked the bot: {u['blocked']:,} ({pct(u['blocked'], u['total'])})\n"
+        f"Active: {u['active_today']} today · {u['active_week']} in 7 days\n"
+        f"New: {u['new_today']} today · {u['new_week']} in 7 days · {u['new_month']} in 30 days\n"
+        f"<i>Blocked are deleted after 30 days{blocked_kept}</i>\n\n"
+        f"📥 <b>People who downloaded</b> (groups too)\n"
+        f"  {dl['today']} today · {dl['yesterday']} yesterday · {dl['week']} in 7 days · {dl['month']} in 30 days\n\n"
+        "📨 <b>Requests</b>\n"
+        f"  {r['today']:,} today · {r['week']:,} in 7 days · {r['month']:,} in 30 days{trend}\n"
+        f"  ✅ delivered {pct(r['month'] - r['failed'], r['month'])} · ❌ technical errors {pct(r['failed'], r['month'])}\n"
+        f"  All time: ~{r['all_time']:,}\n"
+        "  <i>Every playlist track counts. Deleted, private and too large posts do not</i>\n\n"
+        f"💬 <b>Chats: {c['total']:,}</b> · new in 30 days: {c['new_month']}\n"
+        f"  ├ ✅ bot is there: {c['present']} (👑 admin {c['admin']} · 👤 member {c['member']} · 🔇 muted {c['muted']}{unknown})\n"
+        f"  └ 🚪 removed, deleted after 30 days: {c['left']}\n\n"
+        f"🌐 <b>Languages of active users</b>\n  {_format_languages(o['languages'])}\n"
+        "  <i>* no translation · ? unknown</i>\n\n"
+        f"💾 <b>Cached files: {o['total_cached']:,}</b>\n"
         f"  {cache_types}\n\n"
-        f"🔍 Last full check: {_fmt_check_date(last_check) if last_check else 'never'}"
+        f"{check}"
     )
 
     await show(callback, text, statistic_kb)
     await callback.answer()
+
+def _format_languages(rows, limit: int = 12) -> str:
+    """Base codes (pt-br → pt), most used first; the tail is summed up, not dropped."""
+    langs: dict[str, int] = {}
+    for code, n in rows:
+        key = code.split("-")[0].lower() if code else "?"
+        langs[key] = langs.get(key, 0) + n
+    translated = {name.split("-")[0].lower() for name in os.listdir("locales")} | {"?"}
+    ranked = sorted(langs.items(), key=lambda x: -x[1])
+    parts = [f"{k}{'' if k in translated else '*'} {n}" for k, n in ranked[:limit]]
+    if rest := sum(n for _, n in ranked[limit:]):
+        parts.append(f"other {rest}")
+    return " · ".join(parts) or "—"
+
 
 def _fmt_check_date(check: dict) -> str:
     return datetime.datetime.fromisoformat(check["at"]).strftime("%d.%m %H:%M UTC")
@@ -100,7 +114,7 @@ async def admin_membership_check(callback: CallbackQuery) -> None:
 
 @admin_router.callback_query(lambda c: c.data == "statistic_top_services")
 async def admin_panel_top_services(callback: CallbackQuery, state: FSMContext, db_session: AsyncSession):
-    text = "🏆 <b>Top Services (All Time)</b>\n\n"
+    text = f"🏆 <b>Top Services ({STATS_DAYS} days)</b>\n\n"
     top_services = await get_top_services(db_session)
 
     medals = ["🥇", "🥈", "🥉"]
@@ -176,16 +190,16 @@ async def admin_panel_service_usage(callback: CallbackQuery, state: FSMContext, 
 
         service_lower = service.lower()
         if service_lower in music_platforms:
-            cached_count = total_music_cache
+            cached = f"{total_music_cache} (all music services together)"
         else:
-            cached_count = cache_counts.get(service_lower, 0)
+            cached = cache_counts.get(service_lower, 0)
 
         text += f"<b>{service}</b>\n"
         text += f"  👥 Users: {unique_users}\n"
         text += f"  Total requests: {total}\n"
         text += f"  ✅ Success: {success} ({success_rate:.1f}%)\n"
-        text += f"  ❌ Failed: {failed}\n"
-        text += f"  📦 Cached files: {cached_count}\n\n"
+        text += f"  ❌ Technical errors: {failed}\n"
+        text += f"  📦 Cached files: {cached}\n\n"
         total_all += total
         success_all += success
         failed_all += failed

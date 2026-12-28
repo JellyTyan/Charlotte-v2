@@ -31,18 +31,14 @@ msg-help =
       • Instagram (rolki i posty)
       • Twitter / X (wideo i zdjęcia)
       • Reddit (wszystkie multimedia z postów)
-      • BlueSky, Twitch, NicoVideo
 
     <b>Grafika:</b>
       • Pixiv
       • Pinterest
     </blockquote>
 
-    🔍 <b>Tryb inline (działa w każdym czacie):</b>
-      • <code>@{ $bot_username } &lt;tekst&gt;</code> — szukaj grafik i memów (lub po prostu <code>@{ $bot_username } </code> dla ostatnich)
-      • <code>@{ $bot_username } #music &lt;utwór&gt;</code> — szukaj muzyki
-      • <code>@{ $bot_username } #saved &lt;tekst&gt;</code> — szukaj w zapisanych
-      • <code>@{ $bot_username } paste</code> — wklej skopiowane multimedia (schowek działa przez 1 godzinę)
+    🔍 <b>Prosto w dowolnym czacie:</b>
+    { inline-rules }
     <i>Aby zapisać multimedia ode mnie w bibliotece, odpowiedz na nie poleceniem <code>/save &lt;nazwa&gt;</code>.</i>
 
     Po prostu wyślij mi link, a ja wszystkim się zajmę.
@@ -52,8 +48,8 @@ added-to-queue = Dodałam cię do kolejki, przed tobą jeszcze { $count }.
 starting-download = Zaczynam pobierać! 🚀
 invalid-callback = Ojej, ten przycisk już nie działa, przepraszam.
 url-expired = Ten link już wygasł — wyślesz świeży?
-setting-changed = Gotowe! *{ $setting }* to teraz { $status }.
-premium-granted = Hura, masz darmowy dostęp premium! Pobieraj ile dusza zapragnie 🎉
+setting-changed = Gotowe! *{ $setting }*: { $status }
+premium-granted = Hura, masz darmowe sponsorowanie! Pobieraj ile dusza zapragnie 🎉
 
 
 # System & Payment
@@ -68,7 +64,7 @@ payment-invalid-format = Błąd: zły format danych.
 payment-link-expired = Błąd: link wygasł. Spróbuj ponownie.
 payment-success-download = Dziękuję za wsparcie! Zaczynam pobieranie...
 payment-error-refund = Coś poszło nie tak podczas przetwarzania. Zwróciłam Gwiazdki...
-premium-expired = Twoje Premium Sponsora wygasło. Możesz je odnowić w każdej chwili 🌟
+premium-expired = Twoje sponsorowanie wygasło. Możesz je odnowić w każdej chwili 🌟
 bot-ad-disable-alert = Wyłączenie reklam bota wymaga aktywnego Sponsorowania (100 Gwiazdek).
 download-failed-refund = Nie udało się pobrać, przepraszam. Zwróciłam Gwiazdki.
 not-your-request = To nie twoje żądanie.
@@ -107,10 +103,14 @@ already-downloading = Już coś dla ciebie pobieram, poczekaj chwileczkę 🐾
 # Errors
 error-invalid-url = Ojej, coś jest nie tak z tym linkiem 🥺
 error-private-content = Przepraszam, to jest prywatne — nie mam tam dostępu.
-error-large-file = Jaki wielki plik... Nie potrafię jeszcze przesyłać takich olbrzymów, przepraszam 😔
+error-login-required = To widać dopiero po zalogowaniu, a ja wchodzę bez konta, przepraszam.
+error-nsfw-sponsor-only = To treść 18+, takie wysyłam tylko Sponsorom.
+error-nsfw-disabled = W tym czacie treści 18+ są wyłączone. Można je włączyć w /settings.
+error-large-file = Plik jest za duży: mogę wysłać do 100 MB, dla Sponsorów do 1 GB 😔
 error-not-allowed = Przepraszam, ta funkcja jest wyłączona w ustawieniach tego czatu.
 error-internal = Ojej, coś mi się w środku zepsuło... Spróbujesz troszkę później?
 error-not-found = Szukałam wszędzie, ale nic pod tym linkiem nie znalazłam. Na pewno nie został usunięty?
+error-track-not-found = Utwór znalazłam, ale nie mam skąd go pobrać, przepraszam 🥺
 error-region-restricted = Przepraszam, ta treść jest zablokowana w moim regionie — nie mogę jej pobrać.
 error-age-restricted = To treść 18+, a do takich nie mam dostępu, przepraszam 🙈
 error-download-canceled = Dobrze, zatrzymałam pobieranie.
@@ -118,7 +118,7 @@ error-generic = Ojej, coś poszło nie tak, przepraszam.
 error-not-supported = Tego linku jeszcze nie umiem pobrać, przepraszam. Może to strona, a nie sam plik?
 error-rate-limited = Serwis prosi, żebym chwilę poczekała. Spróbujesz za minutkę?
 error-queue-full = Mam już za dużo linków w kolejce. Wyślesz mi ten jeszcze raz trochę później?
-error-preview-only = Udało się pobrać tylko 30-sekundowy zwiastun, a nie cały utwór, przepraszam.
+error-preview-only = Udało się pobrać tylko 30-sekundowy fragment, a nie cały utwór, przepraszam.
 
 download-cancel = Anuluję! Już zatrzymane.
 download-no-found = Hmm, nie ma tu czego anulować.
@@ -202,7 +202,7 @@ support-success-tip =
 report-reply-required = Odpowiedz komendą <code>/report</code> na moją wiadomość, z którą coś poszło nie tak.
 report-not-bot-message = Ta komenda działa tylko w odpowiedzi na moje wiadomości 🐾
 report-success = Dzięki za zgłoszenie! Przekazałam wszystko programiście, zaraz się temu przyjrzymy 🧡
-error-send-failed = Ojej, Telegram nie przyjął tego pliku, chyba jest uszkodzony. Spróbujesz jeszcze raz?
+error-send-failed = Ojej, Telegram nie przyjął tego pliku. Spróbujesz jeszcze raz?
 error-no-media-rights = Ojej, nie mogę tu wysyłać multimediów. Poproś adminów o uprawnienia dla mnie, a na razie mogę wysłać ci to na priv.
 btn-get-in-dm = 📩 Odbierz na PW
 dm-expired = Ojej, już nie pamiętam, co to było, minęło za dużo czasu. Wyślesz mi link jeszcze raz?
@@ -216,3 +216,22 @@ status-retrying-access-denied-2 = Zamknęli dostęp, szukam obejścia...
 status-retrying-rate-limited-1 = Serwis prosi, żebym poczekała, chwilę poczekam i spróbuję znowu...
 status-downloading-1 = Pobieram, to chwilę potrwa...
 status-processing-1 = Pobrane, zostało tylko złożyć plik...
+
+# Tips after a download, see utils/tips.py
+tip-share = Ostatnie zdjęcia i filmy ode mnie możesz wysłać do dowolnego czatu: zacznij wiadomość od <code>@{ $bot_username }</code> i wybierz plik.
+tip-save = Chcesz mieć plik pod ręką? Odpowiedz na niego <code>/save nazwa</code>, a potem znajdź go w /saves.
+tip-groups = Możesz dodać mnie do grupy: wrzucajcie tam linki, a wyślę pliki wszystkim naraz.
+tip-playlist = Możesz wysłać link do całego albumu lub playlisty, nie tylko do jednego utworu.
+tip-caption = Mogę dodawać do postów opis autora, a nawet go tłumaczyć. Włączysz to dla każdego serwisu w /settings.
+tip-raw = Obrazy z X, Pinterest i Pixiv mogę wysyłać jako pliki, bez kompresji. Włączysz to w /settings.
+tip-yt-audio = Z YouTube można pobrać sam dźwięk: wybierz audio w menu pod linkiem.
+tip-yt-quality = Chcesz wybierać jakość filmów z YouTube? Zmień wygląd menu w /settings, w sekcji YouTube.
+tip-yt-trim = Jako sponsor możesz przycinać filmy z YouTube. Włącz zaawansowany wygląd menu w /settings.
+tip-lossless = Mogę poszukać bezstratnej wersji utworu. Włączysz to w /settings, ale nie zawsze ją znajdę.
+tip-covers = Mogę wysyłać okładkę utworu jako osobny plik. Włączysz to w /settings.
+tip-cancel = Playlista okazała się za długa? <code>/cancel</code> zatrzyma pobieranie.
+tip-report = Coś nie tak z plikiem? Odpowiedz na niego <code>/report</code>, a przekażę to twórcy bota.
+tip-silent = Mogę wysyłać pliki bez dźwięku powiadomienia. Wyłącz powiadomienia w /settings.
+tips-btn-share = 📤 Wyślij do innego czatu
+tips-btn-off = 🔕 Nie pokazuj
+tips-off = Podpowiedzi wyłączone. Możesz je przywrócić w /settings

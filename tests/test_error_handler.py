@@ -101,6 +101,7 @@ class ReportErrorTests(unittest.IsolatedAsyncioTestCase):
             ('auth_expired', 'error-internal', 1), ('checkpoint_required', 'error-internal', 1),
             ('storage_full', 'error-internal', 1), ('some_new_code', 'error-internal', 1),
             ('task_size_limit', 'error-large-file', 0), ('not_found', 'error-not-found', 0),
+            ('login_required', 'error-login-required', 0),
         ):
             self.assertEqual(await self.report(engine_error(code)), ([text], alert), code)
 

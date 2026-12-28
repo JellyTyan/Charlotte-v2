@@ -56,7 +56,7 @@ desc-auto-caption = メディアを確認して、自分で説明文をつける
 desc-auto-translate-titles = 動画の説明文を選んだ言語に翻訳するね。
 desc-allow-playlists = プレイリストを丸ごとダウンロードするよ。使いすぎには気をつけてね。
 desc-allow-nsfw = このチャットでNSFWコンテンツを許可するよ。
-desc-lossless-mode = 曲のハイレゾ版を探してみるね。見つかるとは限らないけど。
+desc-lossless-mode = 曲のロスレス版を探してみるね。見つかるとは限らないけど。
 
 setting-status-changed = { $is_enabled ->
         [true] *{ $setting_name }* をオンにしたよ！
@@ -89,8 +89,8 @@ btn-configure-services = ⚙️ サービス設定
 settings-select-service = 設定したいサービスを選んでね：
 settings-service-title = **{ $name } の設定**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 音質そのまま（LOSSLESS）
+    *[false] ⚪ 音質そのまま（LOSSLESS）
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 サービス
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = ニュースや更新情報を送ってもいい？
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 ボットの署名 🧡
+    *[false] ⚪ ボットの署名 🧡
 }
 desc-bot-sign = メディアに「Charlotte 🧡」と署名するよ。無料でオフにできるよ。
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 ヒント
+    *[false] ⚪ ヒント
+}
+desc-tips = ダウンロードのあと、ときどき私にできることを短く紹介します。1分で自動的に消えます。
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 文中のリンク
@@ -140,8 +146,8 @@ desc-experimental-features =
     実験中の機能は新しい公式Telegramアプリだけで使えるよ。古いアプリや非公式アプリではうまく動かないことがあるよ。
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 一時メッセージ
-    *[false] ⚪ 一時メッセージ
+    [true] 🟢 自分だけに表示
+    *[false] ⚪ 自分だけに表示
 }
 desc-ephemeral-messages = グループで案内メッセージを自分だけに見える一時メッセージとして送るよ。オフにすると、自動で消える普通のメッセージを送るね。
 

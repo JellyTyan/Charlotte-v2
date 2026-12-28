@@ -68,6 +68,23 @@ def get_language_flag(code: str) -> str:
         return lang['flag']
     return code.upper()
 
+# Settings whose button is not simply btn-<key>
+BUTTON_MAPPING = {
+    "reactions": "send-reactions",
+    "raw": "send-raw",
+    "send_covers": "send-music-covers",
+    "caption": "auto-caption",
+    "translate_caption": "auto-translate",
+    "simple": "simple-mode",
+}
+
+
+def get_setting_name(key: str, i18n: TranslatorRunner) -> str:
+    """The setting as its button calls it."""
+    name = i18n.get(f"btn-{BUTTON_MAPPING.get(key, key.replace('_', '-'))}", is_enabled="true")
+    return name.replace("🟢 ", "")
+
+
 def get_desc(key: str, i18n: TranslatorRunner) -> str:
     mapped = str(DESC_MAPPING.get(key, key))
     return i18n.get(f"desc-{mapped.replace('_', '-')}")
@@ -156,6 +173,12 @@ def build_main_keyboard(settings, i18n: TranslatorRunner, is_group: bool = False
             InlineKeyboardButton(text=close_text, callback_data="close_settings")
         ])
     else:
+        keyboards.insert(-1, [
+            InlineKeyboardButton(
+                text=i18n.get("btn-tips", is_enabled='true' if settings.profile.tips else 'false'),
+                callback_data="menu_profile_tips"
+            )
+        ])
         keyboards.append([
             InlineKeyboardButton(text=f"{i18n.get('btn-experimental')}", callback_data="settings_experimental")
         ])
@@ -347,6 +370,18 @@ async def close_settings_callback(callback: CallbackQuery):
         await delete_smart_message(callback.message)
     await callback.answer()
 
+@router.callback_query(lambda c: c.data == "tips_off")
+async def tips_off(callback: CallbackQuery, i18n: TranslatorRunner, db_session: AsyncSession):
+    """The button under a tip (utils/tips.py)."""
+    user_id = callback.from_user.id
+    settings, _ = await get_settings_obj(db_session, user_id, user_id, for_update=True)
+    settings.profile.tips = False
+    await save_settings_obj(db_session, user_id, user_id, settings)
+    if callback.message:
+        from utils.ephemeral import delete_smart_message
+        await delete_smart_message(callback.message)
+    await callback.answer(i18n.get("tips-off"), show_alert=True)
+
 # Comeback
 @router.callback_query(lambda c: c.data == "settings_main")
 async def settings_main(callback: CallbackQuery, i18n: TranslatorRunner, db_session: AsyncSession):
@@ -426,11 +461,10 @@ async def apply_experimental_ephemeral(callback: CallbackQuery, i18n: Translator
     settings.experimental.ephemeral_messages = val
     await save_settings_obj(db_session, callback.message.chat.id, callback.from_user.id, settings)
 
-    setting_name = i18n.get("btn-ephemeral-messages", is_enabled="true" if val else "false").replace("🟢 ", "").replace("⚪ ", "")
     status_icon = "🟢" if val else "⚪"
     status_word = i18n.get('enabled') if val else i18n.get('disabled')
     status_text = f"{status_word} {status_icon}"
-    text = i18n.get("setting-changed", setting=setting_name, status=status_text)
+    text = i18n.get("setting-changed", setting=get_setting_name("ephemeral_messages", i18n), status=status_text)
     await safe_edit_text(callback, text, build_back_keyboard(i18n, "settings_experimental"))
     await callback.answer(i18n.get('setting-updated'))
 
@@ -581,7 +615,7 @@ async def apply_profile_setting(callback: CallbackQuery, i18n: TranslatorRunner,
 
     status_icon = "🟢" if new_value else "⚪"
     status_text = f"{i18n.get('enabled') if new_value else i18n.get('disabled')} {status_icon}"
-    text = i18n.get('setting-changed', setting=key.replace('_', ' '), status=status_text)
+    text = i18n.get('setting-changed', setting=get_setting_name(key, i18n), status=status_text)
     await safe_edit_text(callback, text, build_back_keyboard(i18n, "settings_main"))
     await callback.answer(i18n.get('setting-updated'))
 
@@ -612,7 +646,7 @@ async def apply_service_setting(callback: CallbackQuery, i18n: TranslatorRunner,
 
     status_icon = "🟢" if new_value else "⚪"
     status_text = f"{i18n.get('enabled') if new_value else i18n.get('disabled')} {status_icon}"
-    text = i18n.get('setting-changed', setting=key.replace('_', ' '), status=status_text)
+    text = i18n.get('setting-changed', setting=get_setting_name(key, i18n), status=status_text)
     await safe_edit_text(callback, text, build_back_keyboard(i18n, f"settings_svc_{target_service}"))
     await callback.answer(i18n.get('setting-updated'))
 
@@ -703,7 +737,7 @@ async def settings_lang_set(callback: CallbackQuery, state: FSMContext, i18n: Tr
     await save_settings_obj(db_session, callback.message.chat.id, callback.from_user.id, settings)
 
     await state.clear()
-    text = i18n.get('language-changed', language=lang.upper())
+    text = i18n.get('language-changed', language=LANGUAGES_MAP[lang]["name"])
     await safe_edit_text(callback, text, build_back_keyboard(i18n, "settings_main"))
     await callback.answer(i18n.get('language-updated'))
 
@@ -747,7 +781,7 @@ async def settings_title_language_set(callback: CallbackQuery, i18n: TranslatorR
 
     await save_settings_obj(db_session, callback.message.chat.id, callback.from_user.id, settings)
 
-    text = i18n.get('title-language-changed', language=lang.upper())
+    text = i18n.get('title-language-changed', language=LANGUAGES_MAP[lang]["name"])
     await safe_edit_text(callback, text, build_back_keyboard(i18n, "settings_main"))
     await callback.answer(i18n.get('title-language-updated'))
 

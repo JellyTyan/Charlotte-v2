@@ -12,6 +12,7 @@ from models.media import MediaContent, MediaType
 from utils.engine_files import is_private
 from utils.media_paths import validate_media_items
 from models.errors import BotError, ErrorCode
+from storage.db.repositories.media import delete_media_cache
 from storage.db.repositories.settings import get_user_settings, get_chat_settings
 from models.settings import UserSettingsJson
 from models.service_list import Services
@@ -20,6 +21,7 @@ from senders.captions import AD_TEXT as AD_TEXT, inline_caption
 from senders.media_content import get_service_enum, parse_media
 from senders.media_files import FileLifecycle
 from senders.retry import with_retry as with_retry
+from senders import dump_queue
 from senders.dm_fallback import DM_FIELDS as DM_FIELDS, offer_dm
 from senders.media_cache import MediaCache
 from senders.telegram_sender import TelegramSender, wants_document
@@ -62,6 +64,28 @@ class MediaSender:
             await self._cache.save(cached, cache_key, service, cached[0].title, db_session)
         return ok
 
+    async def send_cached(
+        self,
+        message: types.Message,
+        cached: List[MediaContent],
+        service: str,
+        db_session: AsyncSession,
+        cache_key: str,
+        **kwargs,
+    ) -> bool:
+        """False: download again (another format is wanted, or Telegram has lost the file)."""
+        if not await self.restore_format(message, cached, service, db_session, cache_key):
+            return False
+        try:
+            await self.send(message, cached, service=service, db_session=db_session, **kwargs)
+        except (BotError, TelegramBadRequest) as e:
+            if not dump_queue.file_lost(e):
+                raise
+            logger.warning(f"{cache_key} is gone from Telegram, downloading again: {e}")
+            await delete_media_cache(db_session, cache_key)
+            return False
+        return True
+
     async def send(
         self,
         message: types.Message,
@@ -99,28 +123,23 @@ class MediaSender:
             if db_session is not None:
                 await db_session.commit()
 
-            # 3. Дамп в кэш-канал
-            # the dump can take tens of seconds, keep the "uploading" indicator alive meanwhile
-            if audio_items and not media_items:
-                dump_action = "upload_voice"
-            elif any(getattr(m, "type", None) == MediaType.VIDEO for m in media_items + gif_items):
-                dump_action = "upload_video"
-            else:
-                dump_action = "upload_photo"
-            async with ChatActionSender(bot=message.bot, chat_id=message.chat.id, action=dump_action):
-                dump_success = await self._cache.dump(
-                    message.bot, content, wants_document(settings, service, content)
-                )
+            as_document = wants_document(settings, service, content)
 
-            # 4. Сохранение в БД (до отправки, если дамп успешен)
-            if dump_success and cache_key and db_session and service:
-                await self._cache.save(
-                    content, cache_key, service, caption, db_session
-                )
-
+            # 3. An inline message can only show a file that Telegram already has: upload it to the cache channel first
             if getattr(message, "inline_message_id", None):
+                # the upload can take tens of seconds, keep the "uploading" indicator alive meanwhile
+                if audio_items and not media_items:
+                    dump_action = "upload_voice"
+                elif any(getattr(m, "type", None) == MediaType.VIDEO for m in media_items + gif_items):
+                    dump_action = "upload_video"
+                else:
+                    dump_action = "upload_photo"
+                async with ChatActionSender(bot=message.bot, chat_id=message.chat.id, action=dump_action):
+                    dumped = await self._cache.dump(message.bot, content, as_document)
+                if dumped and cache_key and db_session and service:
+                    await self._cache.save(content, cache_key, service, caption, db_session)
                 await message.deliver(
-                    content, wants_document(settings, service, content),
+                    content, as_document,
                     # Telegram itself writes "via @bot" above inline messages, no signature needed.
                     None if audio_items and not media_items else await inline_caption(caption, settings, service),
                 )
@@ -177,6 +196,8 @@ class MediaSender:
                 if "not enough rights" not in str(e.message):
                     raise
                 # Paid downloads must deliver here or be refunded; a DM link is not delivery.
+                if on_delivered is None:
+                    await self._cache.dump(message.bot, content, as_document)  # the DM link needs file_ids
                 if on_delivered is not None or not await offer_dm(message, content, service):
                     raise BotError(
                         code=ErrorCode.NOT_ALLOWED,
@@ -208,11 +229,12 @@ class MediaSender:
             # 7. Реакции (оригинальная реакция Шарлотки на скачанный контент)
             await apply_reaction(message, settings, skip_reaction)
 
-            # 8. Если дамп упал, но юзеру доставили (сгенерировался file_id), сохраняем кэш постфактум
-            if not dump_success and cache_key and db_session and service:
-                await self._cache.save(
-                    content, cache_key, service, caption, db_session
-                )
+            # 8. The person has the file. Cache it now and copy it to the cache channel in the background
+            if cache_key and db_session and service:
+                files = dump_queue.new_files(content)
+                await self._cache.keep_covers(message.bot, content)
+                await self._cache.save(content, cache_key, service, caption, db_session)
+                await dump_queue.push(cache_key, files)
 
             # 9. Логируем успешную отправку в статистику
             await record_success(message, db_session, service)

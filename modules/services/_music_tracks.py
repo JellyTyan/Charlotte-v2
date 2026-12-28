@@ -62,11 +62,10 @@ async def process_music_track(
     cached = await cache_check(db_session, target_cache_key)
     if cached:
         logger.info(f"Serving cached quality for {isrc}")
-        await send_manager.send(
-            message, content=[cached], skip_reaction=True,
-            service=service_name, db_session=db_session,
-        )
-        return True
+        if await send_manager.send_cached(
+            message, [cached], service_name, db_session, target_cache_key, skip_reaction=True,
+        ):
+            return True
 
     if commit_before_download:
         await db_session.commit()
@@ -103,13 +102,16 @@ async def process_music_track(
     if not current_lossless:
         if lossless_mode is not None:
             cached_default = await cache_check(db_session, cache_key_default)
-            if cached_default:
-                await send_manager.send(
-                    message, content=[cached_default], skip_reaction=True,
-                    service=service_name, db_session=db_session,
-                )
+            if cached_default and await send_manager.send_cached(
+                message, [cached_default], service_name, db_session, cache_key_default, skip_reaction=True,
+            ):
                 return True
-        track_data = await download(False)
+        try:
+            track_data = await download(False)
+        except BotError as e:
+            if e.code == ErrorCode.NOT_FOUND:  # the link is fine, its metadata is already here
+                e.code = ErrorCode.TRACK_NOT_FOUND
+            raise
 
     media_content = MediaContent(
         type=MediaType.AUDIO,

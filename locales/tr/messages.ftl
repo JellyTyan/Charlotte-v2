@@ -30,18 +30,14 @@ msg-help =
       • Instagram (Reels ve gönderiler)
       • Twitter / X (video ve görseller)
       • Reddit (gönderilerdeki tüm medyalar)
-      • BlueSky, Twitch, NicoVideo
     
     <b>Sanat:</b>
       • Pixiv
       • Pinterest
     </blockquote>
     
-    🔍 <b>Satır içi mod (her sohbette çalışır):</b>
-      • <code>@{ $bot_username } &lt;metin&gt;</code> — görsel ve meme ara (en yeniler için sadece <code>@{ $bot_username } </code> yaz)
-      • <code>@{ $bot_username } #music &lt;şarkı&gt;</code> — müzik ara
-      • <code>@{ $bot_username } #saved &lt;metin&gt;</code> — kendi kayıtlı medyalarında ara
-      • <code>@{ $bot_username } paste</code> — kopyalanan medyayı yapıştır (panoda bir saat saklanır)
+    🔍 <b>Doğrudan her sohbette:</b>
+    { inline-rules }
     <i>Gönderdiğim bir medyayı arşivine kaydetmek için ona <code>/save &lt;ad&gt;</code> komutuyla yanıt ver.</i>
     
     Bana bir bağlantı göndermen yeter, gerisini ben hallederim.
@@ -51,8 +47,8 @@ added-to-queue = Seni sıraya aldım, önünde { $count } istek daha var.
 starting-download = İndirmeye başlıyorum! 🚀
 invalid-callback = Aa, bu düğme artık çalışmıyor, kusura bakma.
 url-expired = Bağlantının süresi dolmuş. Yenisini gönderir misin?
-setting-changed = Tamam! *{ $setting }* artık { $status }.
-premium-granted = Yaşasın, ücretsiz premium erişimin var! İstediğin kadar indirebilirsin. 🎉
+setting-changed = Tamam! *{ $setting }*: { $status }
+premium-granted = Yaşasın, ücretsiz destekçi üyeliğin var! İstediğin kadar indirebilirsin. 🎉
 
 
 # System & Payment
@@ -67,9 +63,9 @@ payment-invalid-format = Kusura bakma, verilerin biçimini anlayamadım.
 payment-link-expired = Bağlantının süresi dolmuş, kusura bakma. Tekrar dene.
 payment-success-download = Desteğin için teşekkür ederim! İndirmeye başlıyorum...
 payment-error-refund = İsteğini yerine getiremedim, kusura bakma. Ödediğin tutarı iade ettim...
-premium-expired = Destekçi Premium süren doldu. İstediğin zaman yenileyebilirsin. 🌟
+premium-expired = Destekçi üyeliğin sona erdi. İstediğin zaman yenileyebilirsin. 🌟
 bot-ad-disable-alert = Botun reklamını kapatmak için aktif destekçi üyeliğin olmalı (100 Yıldız).
-download-failed-refund = İndiremedim, kusura bakma. Ödediğin tutarı iade ettim.
+download-failed-refund = İndiremedim, kusura bakma. Yıldızlarını iade ettim.
 not-your-request = Bu istek senin değil.
 action-cancelled = İptal ettim.
 banned-global = Tüm sohbetlerde erişimin engellenmiş.
@@ -106,10 +102,14 @@ already-downloading = Senin için zaten indiriyorum, azıcık bekle. 🐾
 # Errors
 error-invalid-url = Aa, bu bağlantıda bir sorun var gibi. 🥺
 error-private-content = Kusura bakma, bu içerik gizli olduğu için erişemiyorum.
-error-large-file = Ne kadar büyük bir dosya... Henüz bu kadar büyük dosyaları gönderemiyorum, kusura bakma. 😔
+error-login-required = Bunu görmek için hesaba giriş yapmak gerekiyor, ben ise hesapsız geziyorum, kusura bakma.
+error-nsfw-sponsor-only = Bu 18+ içerik, bunları sadece destekçilere gönderiyorum.
+error-nsfw-disabled = Bu sohbette 18+ içerik kapalı. /settings üzerinden açabilirsin.
+error-large-file = Dosya çok büyük: 100 MB'a kadar, destekçiler için 1 GB'a kadar gönderebiliyorum. 😔
 error-not-allowed = Kusura bakma, bu özellik sohbetin ayarlarında kapatılmış.
 error-internal = Aa, içimde bir şeyler bozuldu galiba... Biraz sonra tekrar dener misin?
 error-not-found = Her yere baktım ama bu bağlantıda bir şey bulamadım. Silinmiş olabilir mi?
+error-track-not-found = Şarkıyı buldum ama indirebileceğim bir yer yok, kusura bakma 🥺
 error-region-restricted = Kusura bakma, bu içerik bulunduğum bölgede engellenmiş, alamıyorum.
 error-age-restricted = Bu içerik 18 yaş ve üzeri için, ona erişemiyorum, kusura bakma. 🙈
 error-download-canceled = Tamam, indirmeyi durdurdum.
@@ -201,7 +201,7 @@ support-success-tip =
 report-reply-required = Sorun yaşadığın mesajıma <code>/report</code> komutuyla yanıt ver.
 report-not-bot-message = Bu komut sadece benim mesajlarıma yanıt verdiğinde çalışıyor. 🐾
 report-success = Haber verdiğin için teşekkür ederim! Her şeyi geliştiricime ilettim, yakında bakacağız. 🧡
-error-send-failed = Aa, Telegram bu dosyayı kabul etmedi, sanırım dosya bozuk. Tekrar dener misin?
+error-send-failed = Aa, Telegram bu dosyayı kabul etmedi. Tekrar dener misin?
 error-no-media-rights = Aa, burada medya göndermeme izin verilmiyor. Yöneticilerden bana izin vermelerini iste. O zamana kadar sana özelden gönderebilirim.
 btn-get-in-dm = 📩 Özelden al
 dm-expired = Aa, burada ne olduğunu artık hatırlamıyorum, çok zaman geçmiş. Bağlantıyı yeniden gönderir misin?
@@ -215,3 +215,22 @@ status-retrying-access-denied-2 = Erişimimi engellediler, başka bir yol arıyo
 status-retrying-rate-limited-1 = Servis beklememi istedi, biraz sessiz kalıp tekrar deneyeceğim...
 status-downloading-1 = İndiriyorum, biraz sürecek...
 status-processing-1 = İndirdim, geriye sadece dosyayı birleştirmek kaldı...
+
+# Tips after a download, see utils/tips.py
+tip-share = Gönderdiğim son fotoğraf ve videoları istediğin sohbete yollayabilirsin: mesaja <code>@{ $bot_username }</code> ile başla ve dosyayı seç.
+tip-save = Bir dosya elinin altında olsun mu? Ona <code>/save isim</code> ile yanıt ver, sonra /saves içinde bul.
+tip-groups = Beni bir gruba ekleyebilirsin: bağlantıları oraya atın, dosyaları herkese göndereyim.
+tip-playlist = Yalnızca tek bir parçanın değil, bütün bir albümün veya çalma listesinin bağlantısını da gönderebilirsin.
+tip-caption = Gönderilere yazarın açıklamasını ekleyebilir, hatta çevirebilirim. Her servis için /settings bölümünden açılır.
+tip-raw = X, Pinterest ve Pixiv görsellerini sıkıştırmadan dosya olarak gönderebilirim. /settings bölümünden açılır.
+tip-yt-audio = YouTube'dan yalnızca sesi alabilirsin: bağlantının altındaki menüden sesi seç.
+tip-yt-quality = YouTube videolarının kalitesini kendin mi seçmek istiyorsun? /settings içindeki YouTube bölümünde menü görünümünü değiştir.
+tip-yt-trim = Sponsor olarak YouTube videolarını kırpabilirsin. /settings bölümünden gelişmiş menü görünümünü aç.
+tip-lossless = Bir şarkının kayıpsız sürümünü arayabilirim. /settings bölümünden açılır ama her zaman bulamam.
+tip-covers = Parçanın kapağını ayrı bir dosya olarak gönderebilirim. /settings bölümünden açılır.
+tip-cancel = Çalma listesi çok mu uzun? <code>/cancel</code> indirmeyi durdurur.
+tip-report = Bir dosyada sorun mu var? Ona <code>/report</code> ile yanıt ver, geliştiriciye iletirim.
+tip-silent = Dosyaları bildirim sesi olmadan gönderebilirim. /settings bölümünden bildirimleri kapat.
+tips-btn-share = 📤 Başka sohbete gönder
+tips-btn-off = 🔕 Gösterme
+tips-off = İpuçları kapatıldı. /settings bölümünden tekrar açabilirsin

@@ -19,12 +19,16 @@ async def log_download_event(
     if status == "failed_download" and error_code in (
         ErrorCode.DOWNLOAD_CANCELLED,
         ErrorCode.NOT_FOUND,
+        ErrorCode.TRACK_NOT_FOUND,
         ErrorCode.INVALID_URL,
         ErrorCode.NOT_ALLOWED,
         ErrorCode.NOT_SUPPORTED,
         ErrorCode.LARGE_FILE,
         ErrorCode.AGE_RESTRICTED,
         ErrorCode.PRIVATE_CONTENT,
+        ErrorCode.LOGIN_REQUIRED,
+        ErrorCode.NSFW_SPONSOR_ONLY,
+        ErrorCode.NSFW_DISABLED,
         ErrorCode.REGION_RESTRICTED
     ):
         logger.debug(f"Skipping statistics log for non-technical error: {error_code}")

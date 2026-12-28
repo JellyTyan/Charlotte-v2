@@ -7,7 +7,6 @@ from utils.chat_action import ChatActionSender
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import Config
-from models.errors import ErrorCode
 from models.service_list import Services
 from modules.services._visual_posts import PostDelivery, PostTarget, react_to_post, run_visual_post
 from modules.services._shared import build_media_items, make_cache_key
@@ -47,7 +46,6 @@ async def twitter_handler(
         service=Services.TWITTER, action_sender=ChatActionSender,
         prepare_target=prepare_target, build_deliveries=_build_deliveries,
         protected=True,
-        cached_chat_code=ErrorCode.AGE_RESTRICTED,
     )
 
 

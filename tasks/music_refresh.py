@@ -1,17 +1,23 @@
-"""Slow background re-download of cached music, so lossless-core fixes (wrong-track matching, better covers)
-reach tracks downloaded before them. One track at a time, newest first; mediacache.refreshed_at marks it done.
-The row keeps its key, title and artist: inline search and repeat requests simply get the new file.
+"""Slow background check of cached music, one track at a time, newest first.
 
-Off unless MUSIC_REFRESH=true. Only `:default` keys: lossless downloads are switched off in lossless-core,
-so `:lossless` rows would only fail.
+Files cached before the refresh was switched on are downloaded again in their quality: the engine now compares
+recordings by sound, so a wrong track is replaced. Tracks without a lossless copy get one as a new `:lossless` row.
+Rows keep their key, title and artist: inline search and repeat requests simply get the new file.
+
+Off unless MUSIC_REFRESH=true. Lossless needs "netease_enabled" in engine.json, without it only `:default` is checked.
+To check everything once more, delete the Redis key `music:refresh_since`.
 """
 import asyncio
+import datetime
 import logging
+from collections import Counter
 from pathlib import Path
 
 import httpx
 from aiogram import Bot
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, cast, exists, func, or_, select, update
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import aliased
 
 from core.config import settings
 from models.errors import BotError, ErrorCode
@@ -19,6 +25,7 @@ from models.media import MediaContent, MediaType
 from models.media_cache import MediaCacheDTO
 from models.service_list import Services
 from senders.media_sender import MediaSender
+from storage.cache import redis_client as redis_module
 from storage.db import database_manager
 from storage.db.models import MediaCache
 from tasks.task_manager import task_manager
@@ -27,35 +34,62 @@ from utils import delete_files
 logger = logging.getLogger(__name__)
 
 PLATFORMS = ("applemusic", "spotify", "deezer", "soundcloud", "ytmusic")
-PAUSE = 30  # s between tracks: ~6.7k tracks ≈ 3–4 days, and YouTube doesn't see a burst
+LOSSLESS_PLATFORMS = ("applemusic", "spotify", "deezer")
+SINCE_KEY = "music:refresh_since"
+PAUSE = 30  # s between files: ~6.7k tracks in two qualities ≈ a week, and YouTube doesn't see a burst
 REFRESH_USER = 0  # task_manager's per-user lock keeps refreshes strictly one at a time
 # The track itself is gone or can't be had (deleted, private, region-locked, only a preview left): retrying is
 # pointless, so it is skipped for good and the old cached file stays. Everything else (backend down, YouTube
 # bot-check, rate limits) is external and retried on the next pass.
-GONE = {ErrorCode.NOT_FOUND, ErrorCode.PRIVATE_CONTENT, ErrorCode.REGION_RESTRICTED, ErrorCode.PREVIEW_ONLY,
+GONE = {ErrorCode.NOT_FOUND, ErrorCode.PRIVATE_CONTENT, ErrorCode.LOGIN_REQUIRED, ErrorCode.REGION_RESTRICTED, ErrorCode.PREVIEW_ONLY,
         ErrorCode.INVALID_URL, ErrorCode.NOT_SUPPORTED, ErrorCode.LARGE_FILE, ErrorCode.AGE_RESTRICTED}
-MAX_FAILS_IN_ROW = 5  # lossless-core / YouTube is down, not the tracks: wait instead of rushing through the queue
+MAX_FAILS_IN_ROW = 5  # the engine / YouTube is down, not the tracks: wait instead of rushing through the queue
 
 
-async def _next(before: int | None) -> tuple[int, MediaCacheDTO] | None:
-    """Newest not-yet-refreshed track below the cursor (media_id grows with inserts)."""
+async def _since() -> datetime.datetime:
+    """When the refresh was first switched on: whatever is cached later is already checked by sound."""
+    now = datetime.datetime.now(datetime.timezone.utc)
+    client = redis_module.redis_client
+    if not client:
+        return now
+    await client.set(SINCE_KEY, now.isoformat(), nx=True)
+    return datetime.datetime.fromisoformat(await client.get(SINCE_KEY))
+
+
+async def _next(before: int | None, since: datetime.datetime, lossless: bool = True) -> tuple[int, MediaCacheDTO, list[str]] | None:
+    """Newest track below the cursor that needs work (media_id grows with inserts), and the qualities to download."""
+    key, copy = MediaCache.cache_key, aliased(MediaCache)
+    old = func.coalesce(MediaCache.refreshed_at, MediaCache.created_at) < since
+    no_copy = and_(
+        key.like("%:default"), MediaCache.platform.in_(LOSSLESS_PLATFORMS), ~MediaCache.data.has_key("no_lossless"),
+        ~exists().where(copy.cache_key == func.replace(key, ":default", ":lossless")),
+    )
+    q = select(MediaCache, old, no_copy).where(
+        MediaCache.media_type == "audio", MediaCache.platform.in_(PLATFORMS),
+        key.not_like("%:%:%"),  # `service:id` keys have no ISRC to ask the engine for
+    )
+    if lossless:
+        q = q.where(or_(key.like("%:default"), key.like("%:lossless")), or_(old, no_copy))
+    else:
+        q = q.where(key.like("%:default"), old)
+    if before is not None:
+        q = q.where(MediaCache.media_id < before)
     async with database_manager.async_session() as s:
-        q = select(MediaCache).where(
-            MediaCache.media_type == "audio", MediaCache.platform.in_(PLATFORMS),
-            MediaCache.cache_key.like("%:default"), MediaCache.refreshed_at.is_(None),
-            MediaCache.cache_key.not_like("%:%:default"),  # `service:id` keys have no ISRC to ask the engine for
-        )
-        if before is not None:
-            q = q.where(MediaCache.media_id < before)
-        row = (await s.execute(q.order_by(MediaCache.media_id.desc()).limit(1))).scalar_one_or_none()
-        return (row.media_id, MediaCacheDTO.model_validate(row, from_attributes=True)) if row else None
+        found = (await s.execute(q.order_by(MediaCache.media_id.desc()).limit(1))).one_or_none()
+    if not found:
+        return None
+    row, is_old, needs_copy = found
+    qualities = [row.cache_key.rsplit(":", 1)[1]] if is_old else []
+    if lossless and needs_copy:
+        qualities.append("lossless")
+    return row.media_id, MediaCacheDTO.model_validate(row, from_attributes=True), qualities
 
 
-async def refresh_one(bot: Bot, http_client: httpx.AsyncClient, row: MediaCacheDTO) -> None:
-    """Download the track again and swap the file_ids in its cache row. Raises on failure."""
+async def refresh_one(bot: Bot, http_client: httpx.AsyncClient, row: MediaCacheDTO, quality: str = "default") -> None:
+    """Download the track and put the file_ids into the cache row of this quality. Raises on failure."""
     isrc = row.cache_key.rsplit(":", 1)[0]
     meta = row.data
-    payload = {"isrc": isrc, "search_query": f"{meta.author} - {meta.title}", "lossless": False, "user_id": REFRESH_USER}
+    payload = {"isrc": isrc, "search_query": f"{meta.author} - {meta.title}", "lossless": quality == "lossless", "user_id": REFRESH_USER}
     track = await task_manager.run_media_download(
         user_id=REFRESH_USER, url=row.cache_key, service=Services.SPOTIFY, payload=payload,
         http_client=http_client, base_url=settings.LOSSLESS_CORE_URL,
@@ -70,9 +104,62 @@ async def refresh_one(bot: Bot, http_client: httpx.AsyncClient, row: MediaCacheD
         if not await cache.dump(bot, [item]):
             raise RuntimeError("dump to the cache channel failed")
         async with database_manager.async_session() as s:
-            await cache.save([item], row.cache_key, row.platform, None, s)
+            await cache.save([item], f"{isrc}:{quality}", row.platform, None, s)
     finally:
         await delete_files([p for p in (item.path, item.cover, item.full_cover) if p])
+
+
+async def _mark(cache_key: str, note: dict | None = None, refreshed: bool = True) -> None:
+    values = {}
+    if refreshed:
+        values["refreshed_at"] = func.now()
+    if note:
+        values["data"] = MediaCache.data.op("||")(cast(note, JSONB))
+    async with database_manager.async_session() as s:
+        await s.execute(update(MediaCache).where(MediaCache.cache_key == cache_key).values(**values))
+        await s.commit()
+
+
+async def _pass(bot: Bot, http_client: httpx.AsyncClient, since: datetime.datetime) -> None:
+    """Every track once. An externally failed one stays unmarked and the cursor moves past it, so one bad track
+    can't stall the queue; the next pass tries it again."""
+    cursor, fails, lossless, count = None, 0, True, Counter()
+    while nxt := await _next(cursor, since, lossless):
+        cursor, row, qualities = nxt
+        for quality in qualities:
+            name = f"{row.cache_key.rsplit(':', 1)[0]}:{quality} ({row.data.author} - {row.data.title})"
+            own = row.cache_key.endswith(f":{quality}")  # otherwise a copy that does not exist yet
+            if quality == "lossless" and not lossless:
+                continue
+            try:
+                await refresh_one(bot, http_client, row, quality)
+                if own:
+                    await _mark(row.cache_key)
+                fails = 0
+                count["checked" if own else "lossless added"] += 1
+                logger.info(f"Music refresh: {name} {'updated' if own else 'added'}")
+            except Exception as e:
+                code = e.code if isinstance(e, BotError) else None
+                if quality == "lossless" and code == ErrorCode.NOT_SUPPORTED:
+                    lossless = False  # says nothing about the track
+                    logger.warning("Music refresh: the engine has no lossless source, only standard quality is checked")
+                    continue
+                if code in GONE:
+                    # skipped for good; find them with: select cache_key, data from mediacache where data ?| array['refresh_error', 'no_lossless']
+                    fails = 0
+                    count["not found"] += 1
+                    await _mark(row.cache_key, {"refresh_error" if own else "no_lossless": str(e)}, refreshed=own)
+                    logger.info(f"Music refresh: {name} not found{', keeping the old file' if own else ''}: {e}")
+                else:
+                    fails += 1
+                    count["failed"] += 1
+                    logger.warning(f"Music refresh: {name} failed: {e}")
+            if fails >= MAX_FAILS_IN_ROW:
+                logger.error("Music refresh: too many failures in a row, pausing for an hour")
+                await asyncio.sleep(3600)
+                fails = 0
+            await asyncio.sleep(PAUSE)
+    logger.info(f"Music refresh: pass done, {dict(count) or 'nothing to do'}")
 
 
 async def music_refresh_loop(bot: Bot) -> None:
@@ -80,39 +167,9 @@ async def music_refresh_loop(bot: Bot) -> None:
         return
     await asyncio.sleep(300)  # let the bot settle after a restart
     async with httpx.AsyncClient() as http_client:
-        # An externally failed track stays unmarked (NULL) and the cursor moves past it, so one bad track can't
-        # stall the queue; those are retried on the next pass, a day later. Stops once nothing is left.
-        while await _next(None):
-            cursor, fails, ok, gone, failed = None, 0, 0, 0, 0
-            while nxt := await _next(cursor):
-                cursor, row = nxt
-                mark = None
-                try:
-                    await refresh_one(bot, http_client, row)
-                    fails, ok, mark = 0, ok + 1, {"refreshed_at": func.now()}
-                    logger.info(f"Music refresh: {row.cache_key} ({row.data.author} - {row.data.title}) updated")
-                except BotError as e:
-                    if e.code in GONE:
-                        gone += 1
-                        # skipped for good; find them with: select cache_key, data->>'refresh_error' from mediacache where data ? 'refresh_error'
-                        mark = {"refreshed_at": func.now(),
-                                "data": MediaCache.data.op("||")(func.jsonb_build_object("refresh_error", str(e)))}
-                        logger.info(f"Music refresh: {row.cache_key} is gone, keeping the old file: {e}")
-                    else:
-                        fails, failed = fails + 1, failed + 1
-                        logger.warning(f"Music refresh: {row.cache_key} failed: {e}")
-                except Exception as e:
-                    fails, failed = fails + 1, failed + 1
-                    logger.warning(f"Music refresh: {row.cache_key} failed: {e}")
-                if mark:
-                    async with database_manager.async_session() as s:
-                        await s.execute(update(MediaCache).where(MediaCache.cache_key == row.cache_key).values(**mark))
-                        await s.commit()
-                if fails >= MAX_FAILS_IN_ROW:
-                    logger.error("Music refresh: too many failures in a row, pausing for an hour")
-                    await asyncio.sleep(3600)
-                    fails = 0
-                await asyncio.sleep(PAUSE)
-            logger.info(f"Music refresh: pass done, {ok} updated, {gone} gone (skipped), {failed} failed (retried tomorrow)")
+        while True:  # new tracks get their lossless copy the next day
+            try:
+                await _pass(bot, http_client, await _since())
+            except Exception:
+                logger.exception("Music refresh: pass interrupted")
             await asyncio.sleep(86400)
-    logger.info("Music refresh: all cached tracks refreshed")

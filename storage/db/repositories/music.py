@@ -33,13 +33,14 @@ async def search_cached_music(
     query: str,
     limit: int = 15,
     platforms: tuple[str, ...] | None = MUSIC_PLATFORMS,
+    fuzzy: bool = True,
 ) -> list[MediaCacheDTO]:
     """
     Поиск по кэшированной музыке (все музыкальные сервисы + YouTube audio).
 
     1. Каждое слово запроса — начало какого-то слова у артиста или в названии (в любом порядке).
        Сначала треки, где запрос — это артист целиком, потом начало артиста/названия, потом остальное.
-    2. Если мало — нечёткий pg_trgm (strict_word_similarity, целые слова) по «артист + название»: опечатки («arctic monkys»)
+    2. Если мало и fuzzy — нечёткий pg_trgm (strict_word_similarity, целые слова) по «артист + название»: опечатки («arctic monkys»)
        и артист кириллицей («кен карсон» → «Ken Carson»).
     Ошибочная раскладка и транслит учитываются в обоих шагах (query_variants).
     """
@@ -92,7 +93,7 @@ async def search_cached_music(
     found_rows = list(res.scalars().all())
 
     # 2. Нечёткий поиск, если точных совпадений меньше лимита
-    if len(found_rows) < limit:
+    if fuzzy and len(found_rows) < limit:
         doc = MUSIC_DOC
         score = func.greatest(*[func.strict_word_similarity(v, doc) for v in variants])
         # Похожесть на артиста целиком поднимает его треки над случайным словом в названии

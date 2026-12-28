@@ -10,7 +10,7 @@ class PostgreSQLConcurrencyTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         from sqlalchemy import text
         from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-        from storage.db.models import Base, Users, Chats, BotSetting, PremiumCompensationCampaign, PremiumCompensationNotice
+        from storage.db.models import Base, Users, Chats, BotSetting, MediaCache, PremiumCompensationCampaign, PremiumCompensationNotice, Statistics
         url = os.environ['CHARLOTTE_TEST_DATABASE_URL']
         self.schema = 'charlotte_test_' + uuid.uuid4().hex
         self.admin = create_async_engine(url)
@@ -21,7 +21,7 @@ class PostgreSQLConcurrencyTests(unittest.IsolatedAsyncioTestCase):
         self.engine = create_async_engine(url, connect_args={'server_settings': {'search_path': self.schema}})
         self.addAsyncCleanup(self.engine.dispose)
         async with self.engine.begin() as conn:
-            await conn.run_sync(lambda sync: Base.metadata.create_all(sync, tables=[Users.__table__, Chats.__table__, BotSetting.__table__,
+            await conn.run_sync(lambda sync: Base.metadata.create_all(sync, tables=[Users.__table__, Chats.__table__, BotSetting.__table__, MediaCache.__table__, Statistics.__table__,
                                                                                   PremiumCompensationCampaign.__table__, PremiumCompensationNotice.__table__]))
         self.sessions = async_sessionmaker(self.engine, expire_on_commit=False)
 
@@ -45,6 +45,90 @@ class PostgreSQLConcurrencyTests(unittest.IsolatedAsyncioTestCase):
             await s.rollback()
         async with self.sessions() as s:
             self.assertIsNone(await get_user(s, 43))
+
+    async def test_channel_file_replaces_the_users_file(self):
+        from models.media_cache import CacheItemMetadata, CacheMetadata, MediaCacheDTO
+        from storage.db.crud import get_media_cache, replace_file_id, upsert_media_cache
+        async with self.sessions() as s:
+            await upsert_media_cache(s, MediaCacheDTO(
+                cache_key='one', media_type='audio', platform='spotify', telegram_file_id='old',
+                data=CacheMetadata(title='it\'s "old-fashioned" песня', full_cover='BQACcover')))
+            await upsert_media_cache(s, MediaCacheDTO(
+                cache_key='many', media_type='gallery', platform='twitter',
+                data=CacheMetadata(items=[CacheItemMetadata(file_id='AgAC_-1'), CacheItemMetadata(raw_file_id='BQAC2')])))
+            await replace_file_id(s, 'one', 'old', 'new')
+            await replace_file_id(s, 'one', 'BQACcover', 'BQACcover2')
+            await replace_file_id(s, 'many', 'AgAC_-1', 'AgAC9')
+            one, many = await get_media_cache(s, 'one'), await get_media_cache(s, 'many')
+        self.assertEqual((one.telegram_file_id, one.telegram_document_file_id, one.data.full_cover), ('new', None, 'BQACcover2'))
+        self.assertEqual(one.data.title, 'it\'s "old-fashioned" песня')
+        self.assertEqual([(i.file_id, i.raw_file_id) for i in many.data.items], [('AgAC9', None), (None, 'BQAC2')])
+
+    async def test_music_refresh_queue(self):
+        import datetime
+        from unittest.mock import patch
+        from models.media_cache import CacheMetadata, MediaCacheDTO
+        from storage.db.crud import upsert_media_cache
+        from tasks import music_refresh
+        async def put(key, platform='spotify'):
+            async with self.sessions() as s:
+                await upsert_media_cache(s, MediaCacheDTO(cache_key=key, media_type='audio', platform=platform, telegram_file_id='id', data=CacheMetadata(title='T')))
+        async def queue(**kwargs):
+            work, cursor = [], None
+            while found := await music_refresh._next(cursor, since, **kwargs):
+                cursor, row, qualities = found
+                work.append((row.cache_key, qualities))
+            return work
+        with patch.object(music_refresh.database_manager, 'async_session', self.sessions):
+            for key, platform in (('A:default', 'spotify'), ('B:default', 'deezer'), ('B:lossless', 'deezer'), ('SC_1:default', 'soundcloud'),
+                                  ('spotify:77:default', 'spotify'), ('V:default', 'youtube')):
+                await put(key, platform)
+            since = datetime.datetime.now(datetime.timezone.utc)
+            await put('NEW:default')
+            self.assertEqual(await queue(), [('NEW:default', ['lossless']), ('SC_1:default', ['default']), ('B:lossless', ['lossless']),
+                                             ('B:default', ['default']), ('A:default', ['default', 'lossless'])])
+            self.assertEqual(await queue(lossless=False), [('SC_1:default', ['default']), ('B:default', ['default']), ('A:default', ['default'])])
+            for key in ('A:default', 'B:default', 'B:lossless', 'SC_1:default'):
+                await music_refresh._mark(key)
+            self.assertEqual(await queue(), [('NEW:default', ['lossless']), ('A:default', ['lossless'])])
+            await music_refresh._mark('A:default', {'no_lossless': "it's \"gone\""}, refreshed=False)
+            await put('NEW:lossless')
+            self.assertEqual(await queue(), [])
+
+    async def test_statistics_groups_add_up_and_respect_the_period(self):
+        import datetime
+        from sqlalchemy import delete, null
+        from storage.db.models import Statistics, Users
+        from storage.db.repositories.statistics import get_db_overview_stats, get_request_stats, get_top_services, get_user_counts
+        now = datetime.datetime.now(datetime.timezone.utc)
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        day = datetime.timedelta(days=1)
+        today = datetime.date.today()
+        async with self.sessions() as s:
+            s.add_all([
+                Users(user_id=1, last_used=today, language_code='ru'),
+                Users(user_id=2, last_used=today - 29 * day),
+                Users(user_id=3, last_used=today - 30 * day),
+                Users(user_id=4, last_used=null()),
+                Users(user_id=5, last_used=today, language_code='en', blocked_at=now),  # active, then blocked
+            ])
+            s.add_all([Statistics(service_name='TikTok', user_id=uid, event_type='download', event_time=at, status=status)
+                       for uid, at, status in (
+                           (6, now - 91 * day, 'success'), (1, midnight, 'success'), (9, midnight - datetime.timedelta(microseconds=1), 'failed_download'),
+                           (8, midnight - 6 * day, 'success'), (7, midnight - 29 * day, 'success'))])
+            await s.commit()
+            overview = await get_db_overview_stats(s)
+            users = overview['users']
+            self.assertEqual((users['active_month'], users['inactive'], users['blocked'], users['total']), (2, 2, 1, 5))
+            self.assertEqual((users['active_today'], users['active_week']), (1, 1))
+            self.assertEqual({tuple(row) for row in overview['languages']}, {('ru', 1), (None, 1)})
+            self.assertEqual(await get_user_counts(s), {'today': 1, 'yesterday': 1, 'week': 3, 'month': 4})
+            self.assertEqual(await get_request_stats(s), {
+                'today': 1, 'week': 3, 'month': 4, 'failed': 1, 'previous': 0, 'all_time': 5})
+            await s.execute(delete(Statistics).where(Statistics.user_id == 6))  # the cleanup
+            requests = await get_request_stats(s)
+            self.assertEqual((requests['previous'], requests['all_time']), (None, 5))
+            self.assertEqual([tuple(row) for row in await get_top_services(s)], [('TikTok', 4)])
 
     async def test_settings_concurrent_writes_and_global_toggle(self):
         from sqlalchemy import select, update

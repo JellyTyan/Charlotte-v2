@@ -9,7 +9,7 @@ saves-no-media = Не знайшла в цьому повідомленні ві
 
 saves-bot-only = Зберегти вийде лише те, що завантажено через мене. Відповідай <code>/save &lt;назва&gt;</code> на моє повідомлення.
 
-saves-limit-reached = Досягла ліміту збережень (<b>{ $current }/{ $limit }</b>). Видалити зайве через /saves?
+saves-limit-reached = Місце для збережень закінчилося (<b>{ $current }/{ $limit }</b>). Видалити зайве через /saves?
 
 saves-saved = { $emoji } Зберегла як «<b>{ $label }</b>»!
 

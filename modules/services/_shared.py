@@ -134,14 +134,13 @@ def ensure_nsfw_allowed(
     allow_nsfw: bool,
     url: str,
     service: Services,
-    chat_code: ErrorCode = ErrorCode.NOT_ALLOWED,
 ) -> None:
     """NSFW is sponsor-only and must be allowed in the chat."""
     if not is_nsfw:
         return
     if not sponsor:
         raise BotError(
-            code=ErrorCode.INVALID_URL,
+            code=ErrorCode.NSFW_SPONSOR_ONLY,
             url=url,
             service=service,
             message="NSFW content is only available to sponsors",
@@ -150,7 +149,7 @@ def ensure_nsfw_allowed(
         )
     if not allow_nsfw:
         raise BotError(
-            code=chat_code,
+            code=ErrorCode.NSFW_DISABLED,
             url=url,
             service=service,
             message="NSFW content is not allowed in this chat",

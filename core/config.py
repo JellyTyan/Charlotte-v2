@@ -20,7 +20,7 @@ class Config(BaseSettings):
     DOWNLOAD_MAX_PER_USER: int = Field(default=10, gt=0)
     METRICS_ENABLED: bool = False
     METRICS_PORT: int = Field(default=9108, gt=0, le=65535)
-    MUSIC_REFRESH: bool = False  # tasks/music_refresh.py: slowly re-download all cached tracks
+    MUSIC_REFRESH: bool = False  # tasks/music_refresh.py: slowly check cached tracks and add lossless copies
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

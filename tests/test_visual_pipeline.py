@@ -47,7 +47,7 @@ chat_settings = AsyncMock()
 resolve = AsyncMock()
 react = AsyncMock()
 notify = AsyncMock()
-sender = NS(send=AsyncMock(), restore_format=AsyncMock(return_value=True))
+sender = NS(send=AsyncMock(), send_cached=AsyncMock(return_value=True))
 text_utils = load('stage45_text_utils', 'utils/text_utils.py', {})
 deps = {
     'aiogram': module('aiogram', F=NS(text=NS(regexp=lambda expr, **kw: expr)), Router=Router),
@@ -161,7 +161,8 @@ class VisualTests(unittest.IsolatedAsyncioTestCase):
         await self.invoke('tiktok', url, caption=True)
         self.assertEqual([c.args[1] for c in cache.await_args_list],
                          ['tt:123:sponsor', handlers['tiktok'].get_cache_key(url, True)])
-        sender.send.assert_awaited_once_with(self.message, cached, service='tiktok', db_session=self.session)
+        sender.send_cached.assert_awaited_once_with(
+            self.message, cached, 'tiktok', self.session, handlers['tiktok'].get_cache_key(url, True))
         notify.assert_awaited_once_with(self.message, 17)
         self.session.commit.assert_not_awaited()
         manager.run_media_download.assert_not_awaited()
@@ -171,7 +172,7 @@ class VisualTests(unittest.IsolatedAsyncioTestCase):
         cache.side_effect = None
         cache.return_value = [MediaContent(type=MediaType.VIDEO, telegram_file_id='cached')]
         self.addCleanup(setattr, cache, 'return_value', None)
-        with patch.object(sender, 'restore_format', AsyncMock(return_value=False)):
+        with patch.object(sender, 'send_cached', AsyncMock(return_value=False)):
             await self.invoke('tiktok', 'https://www.tiktok.com/@a/video/123', caption=True)
         manager.run_media_download.assert_awaited_once()
         sender.send.assert_awaited_once()
@@ -208,10 +209,9 @@ class VisualTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('https://www.reddit.com/r/test', sender.send.await_args.args[1][0].title)
         notify.assert_not_awaited()
 
-    async def test_protected_cache_denials_keep_service_error_codes(self):
-        for name, url, code in [('twitter', 'https://x.com/a/status/1', ErrorCode.AGE_RESTRICTED),
-                                ('pixiv', 'https://www.pixiv.net/i/1', ErrorCode.NOT_ALLOWED),
-                                ('reddit', 'https://redd.it/a', ErrorCode.NOT_ALLOWED)]:
+    async def test_protected_cache_is_closed_when_the_chat_disables_nsfw(self):
+        for name, url in [('twitter', 'https://x.com/a/status/1'), ('pixiv', 'https://www.pixiv.net/i/1'),
+                          ('reddit', 'https://redd.it/a')]:
             with self.subTest(name=name):
                 self.setUp()
                 self.resolved = 'https://www.reddit.com/r/a/comments/a'
@@ -220,17 +220,29 @@ class VisualTests(unittest.IsolatedAsyncioTestCase):
                 chat_settings.return_value = NS(profile=NS(allow_nsfw=False))
                 with self.assertRaises(BotError) as err:
                     await self.invoke(name, url)
-                self.assertEqual(err.exception.code, code)
+                self.assertEqual(err.exception.code, ErrorCode.NSFW_DISABLED)
                 sender.send.assert_not_awaited()
                 manager.run_media_download.assert_not_awaited()
                 self.session.commit.assert_not_awaited()
+
+    async def test_engine_nsfw_refusal_names_the_reason(self):
+        for sponsor, allowed, code in ((False, False, ErrorCode.NSFW_SPONSOR_ONLY), (True, False, ErrorCode.NSFW_DISABLED),
+                                       (True, True, ErrorCode.AGE_RESTRICTED)):
+            with self.subTest(sponsor=sponsor, allowed=allowed):
+                self.setUp()
+                premium.return_value = sponsor
+                chat_settings.return_value = NS(profile=NS(allow_nsfw=allowed))
+                manager.run_media_download.side_effect = BotError(ErrorCode.AGE_RESTRICTED)
+                with self.assertRaises(BotError) as err:
+                    await self.invoke('pixiv', 'https://www.pixiv.net/i/123')
+                self.assertEqual(err.exception.code, code)
 
     async def test_fresh_nsfw_denied_before_delivery(self):
         self.result['is_sensitive'] = True
         premium.return_value = False
         with self.assertRaises(BotError) as err:
             await self.invoke('pixiv', 'https://www.pixiv.net/i/123')
-        self.assertEqual(err.exception.code, ErrorCode.INVALID_URL)
+        self.assertEqual(err.exception.code, ErrorCode.NSFW_SPONSOR_ONLY)
         self.assert_payload('pixiv', 'https://www.pixiv.net/artworks/123', sponsor=False, nsfw=True)
         sender.send.assert_not_awaited()
 

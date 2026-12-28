@@ -56,7 +56,7 @@ desc-auto-caption = Сама перевірю і додам опис до мед
 desc-auto-translate-titles = Перекладатиму описи відео твоєю мовою.
 desc-allow-playlists = Завантажуватиму цілі плейлісти — обережно з цим.
 desc-allow-nsfw = Дозволити NSFW-вміст у цьому чаті.
-desc-lossless-mode = Спробую знайти Hi-Res версію пісні. Не обіцяю, що вийде.
+desc-lossless-mode = Спробую знайти версію пісні без втрат. Не обіцяю, що вийде.
 
 setting-status-changed = { $is_enabled ->
     [true] Увімкнула *{ $setting_name }*!
@@ -89,8 +89,8 @@ btn-configure-services = ⚙️ Налаштування сервісів
 settings-select-service = Обери сервіс для налаштування:
 settings-service-title = **Налаштування { $name }**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 Без втрат (LOSSLESS)
+    *[false] ⚪ Без втрат (LOSSLESS)
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 Сервіс
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = Дозволити надсилати тобі новини й оновлення.
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 Підпис бота 🧡
+    *[false] ⚪ Підпис бота 🧡
 }
 desc-bot-sign = Додавати підпис «Charlotte 🧡» до медіа. Вимкнути можна безкоштовно.
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 Підказки
+    *[false] ⚪ Підказки
+}
+desc-tips = Іноді після завантаження показувати коротку підказку про те, що я вмію. Вона сама зникне за хвилину.
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 Посилання в тексті
@@ -140,10 +146,10 @@ desc-experimental-features =
     Експериментальні функції працюють лише в нових офіційних клієнтах Telegram і можуть поводитися нестабільно в старих або сторонніх.
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 Ефемерні повідомлення
-    *[false] ⚪ Ефемерні повідомлення
+    [true] 🟢 Видно тільки тобі
+    *[false] ⚪ Видно тільки тобі
 }
-desc-ephemeral-messages = Надсилати службові повідомлення в групах як ефемерні, видимі лише тобі. Якщо вимкнено — надсилатиму звичайні повідомлення з автовидаленням.
+desc-ephemeral-messages = Показувати службові повідомлення в групах лише тобі. Якщо вимкнено — надсилатиму звичайні повідомлення з автовидаленням.
 btn-chat-banned-users = 🚫 Бан-лист чату
 desc-chat-banned-users = Керування користувачами, заблокованими в цьому чаті.
 cban-usage = Вкажи ID користувача або дай відповідь на його повідомлення: <code>/cban &lt;user_id&gt;</code>

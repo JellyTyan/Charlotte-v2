@@ -30,18 +30,14 @@ msg-help =
       • Instagram（Reels 和帖子）
       • Twitter / X（视频和图片）
       • Reddit（帖子中的所有媒体）
-      • BlueSky、Twitch、NicoVideo
 
     <b>艺术：</b>
       • Pixiv
       • Pinterest
     </blockquote>
 
-    🔍 <b>内联模式（任意聊天都能用）：</b>
-      • <code>@{ $bot_username } &lt;关键词&gt;</code> — 搜索图片和表情包（也可以只输入 <code>@{ $bot_username } </code> 查看最近的内容）
-      • <code>@{ $bot_username } #music &lt;歌名&gt;</code> — 搜索音乐
-      • <code>@{ $bot_username } #saved &lt;关键词&gt;</code> — 搜索个人收藏
-      • <code>@{ $bot_username } paste</code> — 粘贴已复制的媒体（剪贴板保留一小时）
+    🔍 <b>直接在任意聊天里用：</b>
+    { inline-rules }
     <i>想把我发的媒体加入收藏，只要用 <code>/save &lt;名称&gt;</code> 回复它。</i>
 
     把链接发给我就好，剩下的交给我吧。
@@ -51,8 +47,8 @@ added-to-queue = 已经帮你排好队啦，前面还有 { $count } 个请求。
 starting-download = 开始下载啦！ 🚀
 invalid-callback = 哎呀，这个按钮已经不能用了，对不起。
 url-expired = 链接过期啦，能发个新的给我吗？
-setting-changed = 好啦！*{ $setting }* 现在是{ $status }状态。
-premium-granted = 太好啦，你获得了免费 Premium！想下载多少都可以 🎉
+setting-changed = 好啦！*{ $setting }*：{ $status }
+premium-granted = 太好啦，你获得了免费的赞助资格！想下载多少都可以 🎉
 
 
 # System & Payment
@@ -67,9 +63,9 @@ payment-invalid-format = 哎呀，数据格式不对呢。
 payment-link-expired = 链接过期了，再试试吧。
 payment-success-download = 谢谢你的支持！我开始下载啦……
 payment-error-refund = 没能处理好这个请求，对不起。钱已经退给你了……
-premium-expired = 你的赞助者 Premium 到期啦，随时都可以续期 🌟
+premium-expired = 你的赞助资格到期啦，随时都可以续期 🌟
 bot-ad-disable-alert = 要关闭机器人的广告，需要有效的赞助资格（100 颗星星）。
-download-failed-refund = 没能下载成功，对不起。钱已经退给你了。
+download-failed-refund = 没能下载成功，对不起。星星已经退给你了。
 not-your-request = 这不是你的请求哦。
 action-cancelled = 已取消。
 banned-global = 你已被全局封禁。
@@ -106,10 +102,14 @@ already-downloading = 已经在帮你下载啦，稍等一下 🐾
 # Errors
 error-invalid-url = 哎呀，这个链接好像有点问题 🥺
 error-private-content = 对不起，这个内容设置了隐私权限，我访问不到。
-error-large-file = 好大的文件……我还不能发送这么大的文件，对不起 😔
+error-login-required = 这个内容登录后才能看到，而我没有登录账号，对不起。
+error-nsfw-sponsor-only = 这是 18+ 内容，我只发给赞助者。
+error-nsfw-disabled = 这个聊天关闭了 18+ 内容，可以在 /settings 里打开。
+error-large-file = 文件太大了：我最多能发 100 MB，赞助者最多 1 GB 😔
 error-not-allowed = 对不起，这个聊天的设置关闭了这项功能。
 error-internal = 哎呀，我这边好像出了点故障……晚点再试试好吗？
 error-not-found = 我到处找过了，可是这个链接什么也找不到。是不是已经被删掉了？
+error-track-not-found = 歌找到了，可是没有地方可以下载，对不起 🥺
 error-region-restricted = 对不起，这个内容在我所在的地区被限制了，我拿不到。
 error-age-restricted = 这是 18+ 内容，我访问不到，对不起 🙈
 error-download-canceled = 好啦，我已经停止下载了。
@@ -201,7 +201,7 @@ support-success-tip =
 report-reply-required = 用命令 <code>/report</code> 回复我那条出问题的消息吧。
 report-not-bot-message = 这个命令只能用来回复我发的消息哦 🐾
 report-success = 谢谢你告诉我问题！我已经转告开发者啦，我们会尽快看看 🧡
-error-send-failed = 哎呀，Telegram 没能接收这个文件，它可能损坏了。再试试好吗？
+error-send-failed = 哎呀，Telegram 没有接收这个文件。再试试好吗？
 error-no-media-rights = 哎呀，我在这里没有发送媒体的权限。请管理员给我开一下权限吧，在这之前我可以私聊发给你。
 btn-get-in-dm = 📩 私聊领取
 dm-expired = 哎呀，时间过太久了，我已经不记得这里是什么了。能再发一次链接吗？
@@ -215,3 +215,22 @@ status-retrying-access-denied-2 = 访问被拦住了，我正在找别的办法�
 status-retrying-rate-limited-1 = 服务让我等一下，我安静一会儿再试试……
 status-downloading-1 = 正在下载，会花一点时间……
 status-processing-1 = 下载好啦，只剩下合成文件了……
+
+# Tips after a download, see utils/tips.py
+tip-share = 我最近发给你的图片和视频可以发到任何聊天：在消息开头输入 <code>@{ $bot_username }</code>，然后选择文件。
+tip-save = 想把文件留在手边？用 <code>/save 名称</code> 回复它，之后在 /saves 里就能找到。
+tip-groups = 可以把我加进群组：在群里发链接，我会把文件发给大家。
+tip-playlist = 不只是单曲，整张专辑或整个歌单的链接也可以发给我。
+tip-caption = 我可以为帖子附上作者的文字，还能翻译。可在 /settings 中按服务开启。
+tip-raw = X、Pinterest 和 Pixiv 的图片可以不压缩、以文件形式发送。可在 /settings 中开启。
+tip-yt-audio = YouTube 也可以只下载声音：在链接下方的菜单中选择音频。
+tip-yt-quality = 想自己选择 YouTube 视频的画质？在 /settings 的 YouTube 部分更改菜单样式。
+tip-yt-trim = 作为赞助者，你可以裁剪 YouTube 视频。在 /settings 中开启高级菜单样式。
+tip-lossless = 我可以尝试查找歌曲的无损版本。可在 /settings 中开启，但不一定每次都能找到。
+tip-covers = 我可以把歌曲封面作为单独的文件发送。可在 /settings 中开启。
+tip-cancel = 歌单太长了？<code>/cancel</code> 可以停止下载。
+tip-report = 文件有问题？用 <code>/report</code> 回复它，我会转告开发者。
+tip-silent = 我可以静音发送文件。在 /settings 中关闭通知即可。
+tips-btn-share = 📤 发送到其他聊天
+tips-btn-off = 🔕 不再显示
+tips-off = 提示已关闭，可在 /settings 中重新开启

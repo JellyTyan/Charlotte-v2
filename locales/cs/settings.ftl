@@ -56,7 +56,7 @@ desc-auto-caption = Sama zkontroluji a přidám popis k médiím.
 desc-auto-translate-titles = Přeložím popisy videí do tvého jazyka.
 desc-allow-playlists = Stáhnu celé playlisty — opatrně s tím.
 desc-allow-nsfw = Povolit NSFW obsah v tomto chatu.
-desc-lossless-mode = Pokusím se najít Hi-Res verzi skladby. Neslibuji však, že to vyjde.
+desc-lossless-mode = Pokusím se najít bezztrátovou verzi skladby. Neslibuji však, že to vyjde.
 
 setting-status-changed = { $is_enabled ->
     [true] Zapnula jsem *{ $setting_name }*!
@@ -89,8 +89,8 @@ btn-configure-services = ⚙️ Nastavení služeb
 settings-select-service = Vyber službu k nastavení:
 settings-service-title = **Nastavení { $name }**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 Bezztrátově (LOSSLESS)
+    *[false] ⚪ Bezztrátově (LOSSLESS)
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 Služba
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = Povolit zasílání novinek a aktualizací.
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 Podpis bota 🧡
+    *[false] ⚪ Podpis bota 🧡
 }
 desc-bot-sign = Přidávat podpis „Charlotte 🧡“ k médiím. Vypnutí je zcela zdarma.
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 Tipy
+    *[false] ⚪ Tipy
+}
+desc-tips = Občas po stažení ukázat krátký tip, co umím. Za minutu sám zmizí.
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 Odkazy v textu
@@ -140,10 +146,10 @@ desc-experimental-features =
     Experimentální funkce fungují pouze v novějších oficiálních aplikacích Telegramu a ve starších nebo alternativních klientech se mohou chovat nestabilně.
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 Efemérní zprávy
-    *[false] ⚪ Efemérní zprávy
+    [true] 🟢 Vidíš jen ty
+    *[false] ⚪ Vidíš jen ty
 }
-desc-ephemeral-messages = Odesílat servisní zprávy ve skupinách jako efemérní zprávy viditelné pouze pro tebe. Při vypnutí posílám běžné automaticky mazané zprávy.
+desc-ephemeral-messages = Servisní zprávy ve skupinách uvidíš jen ty. Při vypnutí posílám běžné automaticky mazané zprávy.
 btn-chat-banned-users = 🚫 Seznam blokovaných
 desc-chat-banned-users = Správa uživatelů blokovaných v tomto chatu.
 cban-usage = Zadej ID uživatele nebo odpověz na jeho zprávu: <code>/cban &lt;user_id&gt;</code>

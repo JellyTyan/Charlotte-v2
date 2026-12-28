@@ -2,6 +2,7 @@ import unittest
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, patch
 
+from models.errors import BotError, ErrorCode
 from models.media_cache import CacheMetadata, MediaCacheDTO
 from senders.media_cache import MediaCache
 from tasks import music_refresh
@@ -33,3 +34,34 @@ class MusicRefreshTests(unittest.IsolatedAsyncioTestCase):
         _, content, key, platform, *_ = save.call_args.args
         self.assertEqual((content[0].telegram_file_id, key, platform), ('new', row.cache_key, 'deezer'))
         delete.assert_awaited_once()
+
+    async def test_pass_adds_copies_and_forgives_a_missing_source(self):
+        def row(isrc, quality='default'):
+            return MediaCacheDTO(cache_key=f'{isrc}:{quality}', platform='spotify', media_type='audio', data=CacheMetadata(title='T', author='A'))
+
+        both = ['default', 'lossless']
+        rows = [(9, row('OLD'), both), (8, row('FRESH'), ['lossless']), (7, row('ABSENT'), ['lossless']),
+                (6, row('FLAC', 'lossless'), ['lossless']), (5, row('BROKEN'), both), (4, row('NOSOURCE'), both), None]
+        asked = []
+
+        async def refresh_one(_bot, _http, row, quality):
+            asked.append((row.cache_key, quality))
+            isrc = row.cache_key.split(':')[0]
+            if isrc == 'ABSENT':
+                raise BotError(code=ErrorCode.NOT_FOUND)
+            if isrc == 'BROKEN':
+                raise BotError(code=ErrorCode.INTERNAL_ERROR)
+            if isrc == 'NOSOURCE' and quality == 'lossless':
+                raise BotError(code=ErrorCode.NOT_SUPPORTED)
+
+        with patch.object(music_refresh, '_next', AsyncMock(side_effect=rows)) as next_row, \
+                patch.object(music_refresh, 'refresh_one', refresh_one), patch.object(music_refresh, '_mark', AsyncMock()) as mark, \
+                patch.object(music_refresh.asyncio, 'sleep', AsyncMock()):
+            await music_refresh._pass(None, None, 'since')
+        self.assertEqual(asked, [('OLD:default', 'default'), ('OLD:default', 'lossless'), ('FRESH:default', 'lossless'), ('ABSENT:default', 'lossless'),
+                                 ('FLAC:lossless', 'lossless'), ('BROKEN:default', 'default'), ('BROKEN:default', 'lossless'),
+                                 ('NOSOURCE:default', 'default'), ('NOSOURCE:default', 'lossless')])
+        # a new copy, a broken download and an engine without the source leave no mark
+        self.assertEqual([(c.args[0], list(c.args[1]) if len(c.args) > 1 else None, c.kwargs.get('refreshed', True)) for c in mark.await_args_list],
+                         [('OLD:default', None, True), ('ABSENT:default', ['no_lossless'], False), ('FLAC:lossless', None, True), ('NOSOURCE:default', None, True)])
+        self.assertEqual([c.args[2] for c in next_row.await_args_list], [True] * 6 + [False])

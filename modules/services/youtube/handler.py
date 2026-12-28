@@ -41,6 +41,7 @@ from .keyboards import (
     build_trim_input_keyboard,
 )
 from utils.progress import current_context
+from utils.tips import maybe_tip
 from .utils import get_cache_key, cache_check, cached_items, metadata_from_cache, parse_time_range
 
 youtube_router = Router(name="youtube")
@@ -293,8 +294,7 @@ async def youtube_inline(message, db_session: AsyncSession, http_client: httpx.A
     cache_key = get_cache_key(url, height)
     sender = MediaSender()
     cached = await cache_check(db_session, cache_key)
-    if cached and await sender.restore_format(message, cached, "youtube", db_session, cache_key):
-        await sender.send(message, cached, service="youtube", db_session=db_session)
+    if cached and await sender.send_cached(message, cached, "youtube", db_session, cache_key):
         return
     await db_session.commit()
     content = await download_youtube_full(
@@ -688,13 +688,11 @@ async def process_youtube_download(
             cached = await cache_check(db_session, cache_key)
             for item in cached or []:
                 item.as_document = is_topich
-            if cached and await send_manager.restore_format(message, cached, "youtube", db_session, cache_key):
-                if message.bot:
-                    async with _action(bot=message.bot, chat_id=message.chat.id):
-                        await send_manager.send(message, cached, service="youtube", db_session=db_session, on_delivered=delivery_callback)
-                else:
-                    await send_manager.send(message, cached, service="youtube", db_session=db_session, on_delivered=delivery_callback)
+            if cached and await send_manager.send_cached(
+                message, cached, "youtube", db_session, cache_key, on_delivered=delivery_callback,
+            ):
                 await db_session.commit()
+                await maybe_tip(message, user_id, i18n, "youtube")
                 return
 
             await db_session.commit()
@@ -751,6 +749,7 @@ async def process_youtube_download(
                         )
 
                 await db_session.commit()
+                await maybe_tip(message, user_id, i18n, "youtube")
 
             except Exception as e:
                 await db_session.rollback()
@@ -876,6 +875,7 @@ async def process_clip_download(
                         )
 
                 await db_session.commit()
+                await maybe_tip(message, user_id, i18n, "youtube")
 
             except Exception as e:
                 await db_session.rollback()

@@ -56,7 +56,7 @@ desc-auto-caption = Aku akan memeriksa dan menambahkan deskripsi media sendiri.
 desc-auto-translate-titles = Aku akan menerjemahkan deskripsi video ke bahasamu.
 desc-allow-playlists = Aku akan mengunduh seluruh playlist, hati-hati dengan ini ya.
 desc-allow-nsfw = Izinkan konten NSFW di chat ini.
-desc-lossless-mode = Aku akan mencoba mencari versi Hi-Res lagunya. Nggak janji berhasil, ya.
+desc-lossless-mode = Aku akan mencoba mencari versi lossless lagunya. Nggak janji berhasil, ya.
 
 setting-status-changed = { $is_enabled ->
     [true] *{ $setting_name }* sudah kuaktifkan!
@@ -89,8 +89,8 @@ btn-configure-services = ⚙️ Pengaturan layanan
 settings-select-service = Pilih layanan yang mau diatur:
 settings-service-title = **Pengaturan { $name }**
 btn-lossless = { $is_enabled ->
-    [true] 🟢 LOSSLESS
-    *[false] ⚪ LOSSLESS
+    [true] 🟢 Tanpa penurunan kualitas (LOSSLESS)
+    *[false] ⚪ Tanpa penurunan kualitas (LOSSLESS)
 }
 btn-service-enabled = { $is_enabled ->
     [true] 🟢 Layanan
@@ -104,10 +104,16 @@ btn-news-spam = { $is_enabled ->
 desc-news-spam = Izinkan aku mengirim kabar dan pembaruan untukmu.
 
 btn-bot-sign = { $is_enabled ->
-    [true] 🟢 Bot Ad 🧡
-    *[false] ⚪ Bot Ad 🧡
+    [true] 🟢 Tanda tangan bot 🧡
+    *[false] ⚪ Tanda tangan bot 🧡
 }
 desc-bot-sign = Tambahkan tanda tangan “Charlotte 🧡” ke media. Bisa dimatikan secara gratis.
+
+btn-tips = { $is_enabled ->
+    [true] 🟢 Tips
+    *[false] ⚪ Tips
+}
+desc-tips = Sesekali setelah unduhan, tampilkan tips singkat tentang apa yang bisa kulakukan. Tips hilang sendiri dalam satu menit.
 
 btn-detect-links-anywhere = { $is_enabled ->
     [true] 🟢 Link dalam teks
@@ -140,8 +146,8 @@ desc-experimental-features =
     Fitur eksperimental hanya bekerja di aplikasi resmi Telegram versi baru dan mungkin nggak stabil di versi lama atau aplikasi pihak ketiga.
 
 btn-ephemeral-messages = { $is_enabled ->
-    [true] 🟢 Pesan sementara
-    *[false] ⚪ Pesan sementara
+    [true] 🟢 Hanya terlihat olehmu
+    *[false] ⚪ Hanya terlihat olehmu
 }
 desc-ephemeral-messages = Kirim pesan sistem di grup sebagai pesan sementara yang hanya terlihat olehmu. Kalau dimatikan, aku mengirim pesan biasa yang terhapus otomatis.
 
