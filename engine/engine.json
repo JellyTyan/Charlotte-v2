@@ -22,7 +22,8 @@
       "soundcloud": "direct-v4",
       "deezer": "direct-v4",
       "spotify": "direct-v4",
-      "applemusic": "direct-v4"
+      "applemusic": "direct-v4",
+      "netease": "direct-v4"
     }
   },
   "delivery": {
@@ -65,7 +66,8 @@
     "deezer_enabled": true,
     "spotify_enabled": true,
     "applemusic_enabled": true,
-    "soundcloud_enabled": true
+    "soundcloud_enabled": true,
+    "netease_enabled": true
   },
   "queue": {
     "workers": 4,

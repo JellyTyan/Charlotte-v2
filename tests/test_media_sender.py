@@ -423,5 +423,15 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
             delete.assert_awaited_once()
 
 
+    def test_saved_track_is_named_after_the_song(self):
+        name = m.media_files.track_filename
+        track = lambda title, performer='AC/DC', path='/t/media_music.flac': MediaContent(MediaType.AUDIO, path=Path(path), title=title, performer=performer)  # noqa: E731
+        self.assertEqual(name(track('Who "Made" Who?')), 'AC DC - Who Made Who.flac')
+        self.assertEqual(name(track('Пьяную\nдомой', None, '/t/media_music.mp3')), 'Пьяную домой.mp3')
+        self.assertEqual(len(name(track('я' * 500))), 125)
+        self.assertIsNone(name(track(None, None)))
+        self.assertIsNone(name(MediaContent(MediaType.VIDEO, path=Path('/t/a.mp4'), title='x')))
+
+
 if __name__ == '__main__':
     unittest.main()
