@@ -106,6 +106,8 @@ services:
       resources:
         limits:
           cpus: '3'
+          memory: 3G
+          pids: 512
     logging: *id001
   # The engine and the bot run as UID 1000; Docker and older cores leave root-owned folders.
   storage-init:

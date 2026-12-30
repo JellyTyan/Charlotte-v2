@@ -5,6 +5,7 @@ from sqlalchemy import select, update, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
 from ..models import Chats
+from .settings import merge_settings
 from storage.cache.redis_client import cache_get, cache_set, cache_delete
 
 logger = logging.getLogger(__package__.rsplit(".", 1)[0] + ".crud")
@@ -86,11 +87,19 @@ async def mark_chat_gone(session: AsyncSession, chat_id: int, reason: str) -> No
 
 
 async def migrate_chat(session: AsyncSession, old_id: int, new_id: int) -> None:
-    """Group upgraded to a supergroup: move settings and bans to the new id."""
-    await session.execute(
-        update(Chats).where(Chats.chat_id == old_id).values(chat_id=new_id)
-        .execution_options(synchronize_session=False)
-    )
+    """Group upgraded to a supergroup: move settings and bans to the new id.
+    The new chat often has a row already: my_chat_member for it comes before this message."""
+    old = (await session.execute(select(Chats).where(Chats.chat_id == old_id).with_for_update())).scalar_one_or_none()
+    if old is not None:
+        await session.execute(insert(Chats).values(
+            chat_id=new_id, owner_id=old.owner_id, settings_json={}, bot_status=old.bot_status, can_post=old.can_post,
+        ).on_conflict_do_nothing(index_elements=[Chats.chat_id]))
+        new = (await session.execute(select(Chats).where(Chats.chat_id == new_id).with_for_update())).scalar_one()
+        # whatever was already changed in the new chat wins
+        new.settings_json = merge_settings(old.settings_json or {}, new.settings_json or {})
+        new.owner_id, new.created_at = old.owner_id, old.created_at
+        await session.delete(old)
+        await session.flush()
     for key in ("chat_settings", "chat", "bot_can_post", "chat_known"):
         await cache_delete(f"{key}:{old_id}")
         await cache_delete(f"{key}:{new_id}")

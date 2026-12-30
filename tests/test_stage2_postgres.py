@@ -178,6 +178,25 @@ class PostgreSQLConcurrencyTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(set((await get_global_settings(s))['blocked_services']), {'youtube', 'spotify'})
 
 
+    async def test_group_becomes_supergroup(self):
+        from storage.db.crud import get_chat, migrate_chat
+        from storage.db.models import Chats
+        for old, new, known in ((-1, -101, False), (-2, -102, True)):
+            async with self.sessions() as s:
+                s.add(Chats(chat_id=old, owner_id=42, settings_json={'profile': {'language': 'ru', 'banned_users': [1]}}))
+                if known:
+                    s.add(Chats(chat_id=new, owner_id=0, settings_json={'profile': {'language': 'uk'}}, bot_status='administrator'))
+                await s.commit()
+                for _ in range(2):  # Telegram may deliver the message twice
+                    await migrate_chat(s, old, new)
+                    await s.commit()
+            async with self.sessions() as s:
+                self.assertIsNone(await get_chat(s, old))
+                chat = await get_chat(s, new)
+                self.assertEqual(chat.owner_id, 42)
+                self.assertEqual(chat.settings_json, {'profile': {'language': 'uk' if known else 'ru', 'banned_users': [1]}})
+                self.assertEqual(chat.bot_status, 'administrator' if known else None)
+
     async def _compensation_fixture(self, date_column=False):
         import datetime as dt
         from sqlalchemy import text
