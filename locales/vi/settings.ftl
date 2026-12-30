@@ -56,7 +56,7 @@ desc-auto-caption = Mình sẽ tự kiểm tra và thêm mô tả cho media.
 desc-auto-translate-titles = Mình sẽ dịch mô tả video sang ngôn ngữ của bạn.
 desc-allow-playlists = Mình sẽ tải cả playlist, nhớ cẩn thận nhé.
 desc-allow-nsfw = Cho phép nội dung NSFW trong chat này.
-desc-lossless-mode = Mình sẽ thử tìm bản lossless của bài hát. Không chắc tìm được đâu nha.
+desc-lossless-mode = Mình sẽ thử tìm bản lossless của bài hát. Không chắc tìm được đâu nha. Nếu Telegram trên Mac không phát được, hãy tải tệp về và mở bằng trình phát khác nha.
 
 setting-status-changed = { $is_enabled ->
     [true] Mình đã bật *{ $setting_name }*!

@@ -56,7 +56,7 @@ desc-auto-caption = Comprobaré y añadiré descripción al contenido automátic
 desc-auto-translate-titles = Traduciré las descripciones de los vídeos a tu idioma.
 desc-allow-playlists = Descargar listas de reproducción enteras — con cuidado.
 desc-allow-nsfw = Permitir contenido NSFW en este chat.
-desc-lossless-mode = Intentaré buscar una versión sin pérdida de la canción. No prometo que funcione.
+desc-lossless-mode = Intentaré buscar una versión sin pérdida de la canción. No prometo que funcione. Si no suena en Telegram para Mac, descarga el archivo y ábrelo en otro reproductor.
 
 setting-status-changed = { $is_enabled ->
     [true] ¡Activé *{ $setting_name }*!

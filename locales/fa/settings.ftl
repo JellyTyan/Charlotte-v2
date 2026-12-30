@@ -56,7 +56,7 @@ desc-auto-caption = خودم بررسی می‌کنم و به رسانه‌ها 
 desc-auto-translate-titles = توضیحات ویدیوها رو به زبان تو ترجمه می‌کنم.
 desc-allow-playlists = دانلود کل پلی‌لیست — فقط حواست به حجمش باشه.
 desc-allow-nsfw = اجازه ارسال محتوای NSFW در این چت.
-desc-lossless-mode = سعی می‌کنم نسخه lossless آهنگ رو پیدا کنم. البته تضمین نمی‌کنم بشه.
+desc-lossless-mode = سعی می‌کنم نسخه lossless آهنگ رو پیدا کنم. البته تضمین نمی‌کنم بشه. اگه توی تلگرام مک پخش نشد، فایل رو دانلود کن و با یه پخش‌کننده دیگه بازش کن.
 
 setting-status-changed = { $is_enabled ->
     [true] *{ $setting_name }* فعال شد!

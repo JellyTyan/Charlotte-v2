@@ -56,7 +56,7 @@ desc-auto-caption = メディアを確認して、自分で説明文をつける
 desc-auto-translate-titles = 動画の説明文を選んだ言語に翻訳するね。
 desc-allow-playlists = プレイリストを丸ごとダウンロードするよ。使いすぎには気をつけてね。
 desc-allow-nsfw = このチャットでNSFWコンテンツを許可するよ。
-desc-lossless-mode = 曲のロスレス版を探してみるね。見つかるとは限らないけど。
+desc-lossless-mode = 曲のロスレス版を探してみるね。見つかるとは限らないけど。Mac版Telegramで再生できないときは、ファイルをダウンロードして別のプレーヤーで開いてね。
 
 setting-status-changed = { $is_enabled ->
         [true] *{ $setting_name }* をオンにしたよ！

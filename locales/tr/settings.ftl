@@ -56,7 +56,7 @@ desc-auto-caption = Medyayı kendim kontrol edip açıklama ekleyeceğim.
 desc-auto-translate-titles = Videoların açıklamalarını senin diline çevireceğim.
 desc-allow-playlists = Çalma listelerinin tamamını indireceğim. Abartmamaya dikkat et.
 desc-allow-nsfw = Bu sohbette NSFW içeriğe izin ver.
-desc-lossless-mode = Şarkının kayıpsız sürümünü bulmaya çalışacağım. Bulabileceğime söz veremem.
+desc-lossless-mode = Şarkının kayıpsız sürümünü bulmaya çalışacağım. Bulabileceğime söz veremem. Mac'teki Telegram'da çalmazsa dosyayı indirip başka bir oynatıcıda aç.
 
 setting-status-changed = { $is_enabled ->
         [true] *{ $setting_name }* ayarını açtım!

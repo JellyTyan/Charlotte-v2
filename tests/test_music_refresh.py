@@ -41,13 +41,13 @@ class MusicRefreshTests(unittest.IsolatedAsyncioTestCase):
 
         both = ['default', 'lossless']
         rows = [(9, row('OLD'), both), (8, row('FRESH'), ['lossless']), (7, row('ABSENT'), ['lossless']),
-                (6, row('FLAC', 'lossless'), ['lossless']), (5, row('BROKEN'), both), (4, row('NOSOURCE'), both), None]
+                (6, row('FLAC', 'lossless'), ['lossless', 'default']), (5, row('BROKEN'), both), (4, row('NOSOURCE'), both), None]
         asked = []
 
         async def refresh_one(_bot, _http, row, quality):
             asked.append((row.cache_key, quality))
             isrc = row.cache_key.split(':')[0]
-            if isrc == 'ABSENT':
+            if isrc == 'ABSENT' or (isrc, quality) == ('FLAC', 'default'):
                 raise BotError(code=ErrorCode.NOT_FOUND)
             if isrc == 'BROKEN':
                 raise BotError(code=ErrorCode.INTERNAL_ERROR)
@@ -59,9 +59,18 @@ class MusicRefreshTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(music_refresh.asyncio, 'sleep', AsyncMock()):
             await music_refresh._pass(None, None, 'since')
         self.assertEqual(asked, [('OLD:default', 'default'), ('OLD:default', 'lossless'), ('FRESH:default', 'lossless'), ('ABSENT:default', 'lossless'),
-                                 ('FLAC:lossless', 'lossless'), ('BROKEN:default', 'default'), ('BROKEN:default', 'lossless'),
+                                 ('FLAC:lossless', 'lossless'), ('FLAC:lossless', 'default'), ('BROKEN:default', 'default'), ('BROKEN:default', 'lossless'),
                                  ('NOSOURCE:default', 'default'), ('NOSOURCE:default', 'lossless')])
         # a new copy, a broken download and an engine without the source leave no mark
         self.assertEqual([(c.args[0], list(c.args[1]) if len(c.args) > 1 else None, c.kwargs.get('refreshed', True)) for c in mark.await_args_list],
-                         [('OLD:default', None, True), ('ABSENT:default', ['no_lossless'], False), ('FLAC:lossless', None, True), ('NOSOURCE:default', None, True)])
+                         [('OLD:default', None, True), ('ABSENT:default', ['no_lossless'], False), ('FLAC:lossless', None, True), ('FLAC:lossless', ['no_default'], False), ('NOSOURCE:default', None, True)])
         self.assertEqual([c.args[2] for c in next_row.await_args_list], [True] * 6 + [False])
+
+    async def test_only_ordinary_failures_pause_the_pass(self):
+        for quality, pauses in (('lossless', 0), ('default', 1)):
+            row = MediaCacheDTO(cache_key='X:default', platform='spotify', media_type='audio', data=CacheMetadata(title='T', author='A'))
+            with patch.object(music_refresh, '_next', AsyncMock(side_effect=[(9, row, [quality])] * 6 + [None])), \
+                    patch.object(music_refresh, 'refresh_one', AsyncMock(side_effect=BotError(code=ErrorCode.INTERNAL_ERROR))), \
+                    patch.object(music_refresh.asyncio, 'sleep', AsyncMock()) as sleep:
+                await music_refresh._pass(None, None, 'since')
+            self.assertEqual([c.args[0] for c in sleep.await_args_list].count(3600), pauses, quality)

@@ -56,7 +56,7 @@ desc-auto-caption = 미디어를 직접 확인하고 설명을 붙일게.
 desc-auto-translate-titles = 영상 설명을 네 언어로 번역할게.
 desc-allow-playlists = 플레이리스트 전체를 다운로드할게. 사용할 때 조심해.
 desc-allow-nsfw = 이 채팅에서 NSFW 콘텐츠 허용.
-desc-lossless-mode = 곡의 무손실 버전을 찾아볼게. 찾을 수 있을지는 모르겠어.
+desc-lossless-mode = 곡의 무손실 버전을 찾아볼게. 찾을 수 있을지는 모르겠어. Mac용 텔레그램에서 재생되지 않으면 파일을 다운로드해서 다른 플레이어로 열어 줘.
 
 setting-status-changed = { $is_enabled ->
     [true] *{ $setting_name }* 설정을 켰어!

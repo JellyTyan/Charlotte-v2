@@ -56,7 +56,7 @@ desc-auto-caption = Sama zkontroluji a přidám popis k médiím.
 desc-auto-translate-titles = Přeložím popisy videí do tvého jazyka.
 desc-allow-playlists = Stáhnu celé playlisty — opatrně s tím.
 desc-allow-nsfw = Povolit NSFW obsah v tomto chatu.
-desc-lossless-mode = Pokusím se najít bezztrátovou verzi skladby. Neslibuji však, že to vyjde.
+desc-lossless-mode = Pokusím se najít bezztrátovou verzi skladby. Neslibuji však, že to vyjde. Pokud se v Telegramu na Macu nepřehraje, stáhni si soubor a otevři ho v jiném přehrávači.
 
 setting-status-changed = { $is_enabled ->
     [true] Zapnula jsem *{ $setting_name }*!

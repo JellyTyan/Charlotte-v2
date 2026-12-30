@@ -56,7 +56,7 @@ desc-auto-caption = Aku akan memeriksa dan menambahkan deskripsi media sendiri.
 desc-auto-translate-titles = Aku akan menerjemahkan deskripsi video ke bahasamu.
 desc-allow-playlists = Aku akan mengunduh seluruh playlist, hati-hati dengan ini ya.
 desc-allow-nsfw = Izinkan konten NSFW di chat ini.
-desc-lossless-mode = Aku akan mencoba mencari versi lossless lagunya. Nggak janji berhasil, ya.
+desc-lossless-mode = Aku akan mencoba mencari versi lossless lagunya. Nggak janji berhasil, ya. Kalau nggak bisa diputar di Telegram Mac, unduh filenya dan buka di pemutar lain, ya.
 
 setting-status-changed = { $is_enabled ->
     [true] *{ $setting_name }* sudah kuaktifkan!

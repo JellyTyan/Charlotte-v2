@@ -78,7 +78,7 @@
     "result_ttl": "24h",
     "valkey": {
       "addr": "engine-queue:6379",
-      "music_workers": 2,
+      "music_workers": 3,
       "recover_unpublished": true
     }
   }

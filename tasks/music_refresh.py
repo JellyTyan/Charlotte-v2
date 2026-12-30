@@ -1,10 +1,11 @@
 """Slow background check of cached music, one track at a time, newest first.
 
 Files cached before the refresh was switched on are downloaded again in their quality: the engine now compares
-recordings by sound, so a wrong track is replaced. Tracks without a lossless copy get one as a new `:lossless` row.
+recordings by sound, so a wrong track is replaced. Tracks known in one quality get the other as a new row: a `:lossless`
+copy for those who want it, a `:default` one because inline search shows only that.
 Rows keep their key, title and artist: inline search and repeat requests simply get the new file.
 
-Off unless MUSIC_REFRESH=true. Lossless needs "netease_enabled" in engine.json, without it only `:default` is checked.
+Off unless MUSIC_REFRESH=true. Lossless needs "netease_enabled" in engine.json, without it only `:default` is checked and added.
 To check everything once more, delete the Redis key `music:refresh_since`.
 """
 import asyncio
@@ -15,7 +16,7 @@ from pathlib import Path
 
 import httpx
 from aiogram import Bot
-from sqlalchemy import and_, cast, exists, func, or_, select, update
+from sqlalchemy import and_, case, cast, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import aliased
 
@@ -60,18 +61,22 @@ async def _next(before: int | None, since: datetime.datetime, lossless: bool = T
     """Newest track below the cursor that needs work (media_id grows with inserts), and the qualities to download."""
     key, copy = MediaCache.cache_key, aliased(MediaCache)
     old = func.coalesce(MediaCache.refreshed_at, MediaCache.created_at) < since
+    is_default, is_lossless = key.like("%:default"), key.like("%:lossless")
     no_copy = and_(
-        key.like("%:default"), MediaCache.platform.in_(LOSSLESS_PLATFORMS), ~MediaCache.data.has_key("no_lossless"),
-        ~exists().where(copy.cache_key == func.replace(key, ":default", ":lossless")),
+        MediaCache.platform.in_(LOSSLESS_PLATFORMS),
+        case((is_default, ~MediaCache.data.has_key("no_lossless")), else_=~MediaCache.data.has_key("no_default")),
+        ~exists().where(copy.cache_key == case(
+            (is_default, func.replace(key, ":default", ":lossless")), else_=func.replace(key, ":lossless", ":default"),
+        )),
     )
     q = select(MediaCache, old, no_copy).where(
         MediaCache.media_type == "audio", MediaCache.platform.in_(PLATFORMS),
         key.not_like("%:%:%"),  # `service:id` keys have no ISRC to ask the engine for
     )
     if lossless:
-        q = q.where(or_(key.like("%:default"), key.like("%:lossless")), or_(old, no_copy))
+        q = q.where(or_(is_default, is_lossless), or_(old, no_copy))
     else:
-        q = q.where(key.like("%:default"), old)
+        q = q.where(or_(and_(is_default, old), and_(is_lossless, no_copy)))
     if before is not None:
         q = q.where(MediaCache.media_id < before)
     async with database_manager.async_session() as s:
@@ -79,10 +84,11 @@ async def _next(before: int | None, since: datetime.datetime, lossless: bool = T
     if not found:
         return None
     row, is_old, needs_copy = found
-    qualities = [row.cache_key.rsplit(":", 1)[1]] if is_old else []
-    if lossless and needs_copy:
-        qualities.append("lossless")
-    return row.media_id, MediaCacheDTO.model_validate(row, from_attributes=True), qualities
+    own = row.cache_key.rsplit(":", 1)[1]
+    qualities = [own] if is_old else []
+    if needs_copy:
+        qualities.append("lossless" if own == "default" else "default")
+    return row.media_id, MediaCacheDTO.model_validate(row, from_attributes=True), [q for q in qualities if lossless or q == "default"]
 
 
 async def refresh_one(bot: Bot, http_client: httpx.AsyncClient, row: MediaCacheDTO, quality: str = "default") -> None:
@@ -136,7 +142,7 @@ async def _pass(bot: Bot, http_client: httpx.AsyncClient, since: datetime.dateti
                 if own:
                     await _mark(row.cache_key)
                 fails = 0
-                count["checked" if own else "lossless added"] += 1
+                count["checked" if own else f"{quality} added"] += 1
                 logger.info(f"Music refresh: {name} {'updated' if own else 'added'}")
             except Exception as e:
                 code = e.code if isinstance(e, BotError) else None
@@ -145,13 +151,13 @@ async def _pass(bot: Bot, http_client: httpx.AsyncClient, since: datetime.dateti
                     logger.warning("Music refresh: the engine has no lossless source, only standard quality is checked")
                     continue
                 if code in GONE:
-                    # skipped for good; find them with: select cache_key, data from mediacache where data ?| array['refresh_error', 'no_lossless']
+                    # skipped for good; find them with: select cache_key, data from mediacache where data ?| array['refresh_error', 'no_lossless', 'no_default']
                     fails = 0
                     count["not found"] += 1
-                    await _mark(row.cache_key, {"refresh_error" if own else "no_lossless": str(e)}, refreshed=own)
+                    await _mark(row.cache_key, {"refresh_error" if own else f"no_{quality}": str(e)}, refreshed=own)
                     logger.info(f"Music refresh: {name} not found{', keeping the old file' if own else ''}: {e}")
                 else:
-                    fails += 1
+                    fails += quality == "default"  # NetEase often lists a song without giving its file: not an outage
                     count["failed"] += 1
                     logger.warning(f"Music refresh: {name} failed: {e}")
             if fails >= MAX_FAILS_IN_ROW:
@@ -167,7 +173,7 @@ async def music_refresh_loop(bot: Bot) -> None:
         return
     await asyncio.sleep(300)  # let the bot settle after a restart
     async with httpx.AsyncClient() as http_client:
-        while True:  # new tracks get their lossless copy the next day
+        while True:  # new tracks get their other quality the next day
             try:
                 await _pass(bot, http_client, await _since())
             except Exception:

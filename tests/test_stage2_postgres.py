@@ -94,6 +94,12 @@ class PostgreSQLConcurrencyTests(unittest.IsolatedAsyncioTestCase):
             await music_refresh._mark('A:default', {'no_lossless': "it's \"gone\""}, refreshed=False)
             await put('NEW:lossless')
             self.assertEqual(await queue(), [])
+            # downloaded only as FLAC: inline search needs the ordinary one
+            await put('FLAC:lossless')
+            self.assertEqual(await queue(), [('FLAC:lossless', ['default'])])
+            self.assertEqual(await queue(lossless=False), [('FLAC:lossless', ['default'])])
+            await music_refresh._mark('FLAC:lossless', {'no_default': 'gone'}, refreshed=False)
+            self.assertEqual(await queue(), [])
 
     async def test_statistics_groups_add_up_and_respect_the_period(self):
         import datetime
