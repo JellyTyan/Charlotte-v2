@@ -4,10 +4,12 @@ import datetime
 import logging
 
 from aiogram import Bot
+from fluentogram import TranslatorHub
 from sqlalchemy import delete
 
 from senders.dump_queue import dump_queue_loop
 from tasks.music_refresh import music_refresh_loop
+from tasks.playlist_watch import playlist_watch_loop
 from tasks.premium_compensation import premium_compensation_loop
 from utils.url_cache import cleanup_expired as cleanup_expired_urls
 
@@ -129,7 +131,7 @@ async def retry_video_refunds(bot: Bot):
             logger.exception("Failed to retry video refunds")
 
 
-def start_scheduled_tasks(bot: Bot) -> list[asyncio.Task]:
+def start_scheduled_tasks(bot: Bot, translator_hub: TranslatorHub) -> list[asyncio.Task]:
     """Keep references so shutdown can cancel and join maintenance tasks."""
     tasks = [
         asyncio.create_task(retry_video_refunds(bot)),
@@ -139,6 +141,7 @@ def start_scheduled_tasks(bot: Bot) -> list[asyncio.Task]:
         asyncio.create_task(cleanup_url_cache()),
         asyncio.create_task(music_refresh_loop(bot)),
         asyncio.create_task(dump_queue_loop(bot)),
+        asyncio.create_task(playlist_watch_loop(bot, translator_hub)),
     ]
     logger.info("Scheduled tasks started")
     return tasks

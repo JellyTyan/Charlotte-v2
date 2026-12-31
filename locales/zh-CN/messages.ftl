@@ -9,6 +9,7 @@ msg-help =
       /help — 帮助
       /settings — 设置
       /saves — 我的媒体库
+      /playlists — 我关注的歌单
       /copy — 将媒体复制到剪贴板
       /support — 支持项目
       /cancel — 取消下载

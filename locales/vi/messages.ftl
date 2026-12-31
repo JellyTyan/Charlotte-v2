@@ -9,6 +9,7 @@ msg-help =
       /help — Trợ giúp
       /settings — Cài đặt
       /saves — Thư viện của mình
+      /playlists — Playlist mình đang theo dõi
       /copy — Sao chép media vào bộ nhớ tạm
       /support — Ủng hộ dự án
       /cancel — Hủy tải xuống

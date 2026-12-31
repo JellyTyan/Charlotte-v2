@@ -164,3 +164,31 @@ cunban-success = Uživatel <code>{ $user_id }</code> byl v tomto chatu odblokov�
 cbanlist-empty = V tomto chatu nejsou žádní zablokovaní uživatelé.
 cbanlist-title = <b>Seznam blokovaných v chatu:</b>
 btn-unban-user = ❌ Odblokovat { $user_id }
+
+# Followed playlists, see handlers/playlists.py
+btn-playlist-watches = 🔔 Playlisty
+watch-btn-on = 🔔 Sledovat playlist
+watch-btn-off = 🔕 Nesledovat
+watch-btn-all = ⬇️ Stáhnout vše
+watch-on = Sleduji! Jakmile se objeví nová skladba, pošlu ji sem. Kontroluji několikrát denně.
+watch-off = Tento playlist už nesleduji.
+watch-limit = Počet sledovaných playlistů je už { $limit }, to je maximum. Nepotřebné můžeš odebrat v /settings
+watch-limit-free = Počet sledovaných playlistů je už { $limit }. Sponzoři jich mohou mít { $sponsor }. Nepotřebné můžeš odebrat v /settings
+watch-expired = Tohle tlačítko je už zastaralé. Pošli mi odkaz na playlist znovu.
+watch-new = 🔔 Novinka v playlistu { $title }
+watch-many = 🔔 Nové skladby v playlistu { $title }: { $count }. Stáhnout je?
+watch-gone = Playlist { $title } už se neotevírá: byl smazán nebo skryt. Přestala jsem ho sledovat.
+watch-nothing = Tyto skladby už jsou stažené, nebo už v playlistu nejsou.
+watch-list =
+    🔔 Sledované playlisty: { $count } z { $limit }. Nové skladby posílám sem.
+
+    Klepnutím na playlist ho přestaneš sledovat.
+watch-list-empty =
+    🔔 Zatím nesleduji žádný playlist.
+
+    Přidej playlist tlačítkem níže: stahovat ho nebudu, pošlu jen nové skladby. Limit playlistů: { $limit }.
+watch-btn-add = ➕ Přidat playlist
+# Must start with ➕, see handlers/playlists.py
+watch-add = ➕ Odpověz na tuto zprávu odkazem na playlist.
+watch-added = 🔔 Sleduji playlist { $title }! Počet skladeb teď: { $count }.
+watch-not-playlist = Tohle není odkaz na playlist. Umím sledovat playlisty z Spotify, Apple Music, Deezer, YouTube Music, SoundCloud.

@@ -10,6 +10,7 @@ msg-help =
       /help — Pomoc
       /settings — Ustawienia
       /saves — Moja biblioteka
+      /playlists — Playlisty, które obserwuję
       /copy — Skopiuj multimedia do schowka
       /support — Wesprzyj projekt
       /cancel — Anuluj pobieranie

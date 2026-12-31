@@ -165,3 +165,31 @@ cunban-success = Blokir pengguna <code>{ $user_id }</code> di chat ini sudah dib
 cbanlist-empty = Nggak ada pengguna yang diblokir di chat ini.
 cbanlist-title = <b>Daftar blokir chat:</b>
 btn-unban-user = ❌ Buka blokir { $user_id }
+
+# Followed playlists, see handlers/playlists.py
+btn-playlist-watches = 🔔 Playlist
+watch-btn-on = 🔔 Ikuti playlist ini
+watch-btn-off = 🔕 Berhenti mengikuti
+watch-btn-all = ⬇️ Unduh semua
+watch-on = Aku ikuti! Kalau ada lagu baru, langsung kukirim ke sini. Aku mengeceknya beberapa kali sehari.
+watch-off = Aku sudah nggak mengikuti playlist ini.
+watch-limit = Kamu sudah mengikuti { $limit } playlist, itu batasnya. Kamu bisa menghapus sebagian di /settings
+watch-limit-free = Kamu sudah mengikuti { $limit } playlist. Sponsor bisa mengikuti { $sponsor }. Kamu bisa menghapus sebagian di /settings
+watch-expired = Tombol ini sudah kedaluwarsa. Kirim lagi tautan playlistnya, ya.
+watch-new = 🔔 Ada yang baru di playlist { $title }
+watch-many = 🔔 Lagu baru di playlist { $title }: { $count }. Mau diunduh?
+watch-gone = Playlist { $title } sudah nggak bisa dibuka: dihapus atau dijadikan privat. Aku berhenti mengikutinya.
+watch-nothing = Lagu-lagu ini sudah diunduh atau sudah nggak ada di playlist.
+watch-list =
+    🔔 Playlist yang kuikuti: { $count } dari { $limit }. Lagu baru kukirim ke sini.
+
+    Ketuk playlist untuk berhenti mengikutinya.
+watch-list-empty =
+    🔔 Aku belum mengikuti playlist apa pun.
+
+    Tambahkan lewat tombol di bawah: playlistnya nggak kuunduh, cuma lagu barunya yang kukirim. Kamu bisa memilih sampai { $limit } playlist.
+watch-btn-add = ➕ Tambah playlist
+# Must start with ➕, see handlers/playlists.py
+watch-add = ➕ Balas pesan ini dengan tautan playlist.
+watch-added = 🔔 Aku mengikuti playlist { $title }! Jumlah lagu sekarang: { $count }.
+watch-not-playlist = Ini bukan tautan playlist. Aku bisa mengikuti playlist dari Spotify, Apple Music, Deezer, YouTube Music, SoundCloud.

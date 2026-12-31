@@ -165,3 +165,31 @@ cunban-success = User <code>{ $user_id }</code> has been unbanned in this chat.
 cbanlist-empty = No banned users in this chat.
 cbanlist-title = <b>Chat ban list:</b>
 btn-unban-user = ❌ Unban { $user_id }
+
+# Followed playlists, see handlers/playlists.py
+btn-playlist-watches = 🔔 Playlists
+watch-btn-on = 🔔 Follow this playlist
+watch-btn-off = 🔕 Stop following
+watch-btn-all = ⬇️ Download all
+watch-on = I'm following it! When a new track appears, I'll send it here. I check a few times a day.
+watch-off = I'm not following this playlist anymore.
+watch-limit = You already follow { $limit } playlists, that's the maximum. You can remove some in /settings
+watch-limit-free = You already follow { $limit } playlists. Sponsors can follow up to { $sponsor }. You can remove some in /settings
+watch-expired = This button is too old. Send me the playlist link again.
+watch-new = 🔔 New in the playlist { $title }
+watch-many = 🔔 New tracks in the playlist { $title }: { $count }. Download them?
+watch-gone = The playlist { $title } doesn't open anymore: it was deleted or made private. I've stopped following it.
+watch-nothing = These tracks are already downloaded or no longer in the playlist.
+watch-list =
+    🔔 Playlists I follow for you: { $count } of { $limit }. I send new tracks here.
+
+    Tap a playlist to stop following it.
+watch-list-empty =
+    🔔 I'm not following any playlists yet.
+
+    Add one with the button below: I won't download it, only send its new tracks. You can follow up to { $limit }.
+watch-btn-add = ➕ Add a playlist
+# Must start with ➕, see handlers/playlists.py
+watch-add = ➕ Reply to this message with a playlist link.
+watch-added = 🔔 I'm following the playlist { $title }! It has { $count } tracks now.
+watch-not-playlist = That's not a playlist link. I can follow playlists from Spotify, Apple Music, Deezer, YouTube Music, SoundCloud.

@@ -10,7 +10,7 @@ class PostgreSQLConcurrencyTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         from sqlalchemy import text
         from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-        from storage.db.models import Base, Users, Chats, BotSetting, MediaCache, PremiumCompensationCampaign, PremiumCompensationNotice, Statistics
+        from storage.db.models import Base, Users, Chats, BotSetting, MediaCache, PlaylistWatch, PremiumCompensationCampaign, PremiumCompensationNotice, Statistics
         url = os.environ['CHARLOTTE_TEST_DATABASE_URL']
         self.schema = 'charlotte_test_' + uuid.uuid4().hex
         self.admin = create_async_engine(url)
@@ -21,7 +21,7 @@ class PostgreSQLConcurrencyTests(unittest.IsolatedAsyncioTestCase):
         self.engine = create_async_engine(url, connect_args={'server_settings': {'search_path': self.schema}})
         self.addAsyncCleanup(self.engine.dispose)
         async with self.engine.begin() as conn:
-            await conn.run_sync(lambda sync: Base.metadata.create_all(sync, tables=[Users.__table__, Chats.__table__, BotSetting.__table__, MediaCache.__table__, Statistics.__table__,
+            await conn.run_sync(lambda sync: Base.metadata.create_all(sync, tables=[Users.__table__, Chats.__table__, BotSetting.__table__, MediaCache.__table__, Statistics.__table__, PlaylistWatch.__table__,
                                                                                   PremiumCompensationCampaign.__table__, PremiumCompensationNotice.__table__]))
         self.sessions = async_sessionmaker(self.engine, expire_on_commit=False)
 
@@ -63,6 +63,163 @@ class PostgreSQLConcurrencyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((one.telegram_file_id, one.telegram_document_file_id, one.data.full_cover), ('new', None, 'BQACcover2'))
         self.assertEqual(one.data.title, 'it\'s "old-fashioned" песня')
         self.assertEqual([(i.file_id, i.raw_file_id) for i in many.data.items], [('AgAC9', None), (None, 'BQAC2')])
+
+    async def test_playlist_watch(self):
+        """The whole life of a followed playlist: button, new tracks, failures, many at once, a closed playlist."""
+        import datetime
+        from types import SimpleNamespace as NS
+        from unittest.mock import AsyncMock, patch
+        from aiogram.exceptions import TelegramForbiddenError
+        from handlers import playlists as buttons
+        from models.errors import BotError, ErrorCode
+        from models.service_list import Services
+        from storage.db.crud import get_user, purge_departed
+        from storage.db.repositories.playlists import add_keys, add_watch, list_watches, take_offered
+        from tasks import playlist_watch as pw
+        from utils import playlist_follow
+
+        def tracks(*ids):
+            return [{'id': f'id{i}', 'isrc': f'ISRC{i}', 'artist': 'A', 'title': f'T{i}', 'url': f'u{i}'} for i in ids]
+
+        def playlist(*ids):
+            return {'type': 'playlist', 'id': 'P', 'title': 'Mix <1>', 'tracks': tracks(*ids)}
+
+        redis, sent, texts, fail = {}, [], [], {}
+        i18n = NS(get=lambda key, **kw: key + (str(kw) if kw else ''))
+
+        async def cache_set(key, data, ttl):
+            redis[key] = data
+
+        async def cache_get(key):
+            return redis.get(key)
+
+        async def send_track(track, url, message, http, service, user_id):
+            if error := fail.get(track['id']) or fail.get(message.chat.id):
+                raise error
+            sent.append((message.chat.id, track['id']))
+
+        class Bot:
+            async def __call__(self, method, **kw):
+                texts.append((method.chat_id, method.text, [b.callback_data for r in method.reply_markup.inline_keyboard for b in r] if method.reply_markup else []))
+
+        async def follow(user_id):
+            async with self.sessions() as s:
+                markup = await playlist_follow.follow_button(playlist(1, 2), 'https://x/P', Services.SPOTIFY, user_id, user_id, s, i18n)
+                call = NS(data=markup.inline_keyboard[0][0].callback_data, from_user=NS(id=user_id), answer=AsyncMock(),
+                          message=NS(edit_reply_markup=AsyncMock()))
+                await buttons.follow(call, i18n, s)
+                return call
+
+        async def check(*ids, error=None):
+            """Pretend that six hours have passed."""
+            sent.clear(), texts.clear()
+            async with self.sessions() as s:
+                for user in (1, 2):
+                    for watch in await list_watches(s, user):
+                        watch.check_at = pw.utcnow() - datetime.timedelta(seconds=1)
+                await s.commit()
+            read = AsyncMock(side_effect=error, return_value=playlist(*ids))
+            with patch.object(pw, 'read_metadata', read):
+                result = await pw.check_next(Bot(), None, NS(get_translator_by_locale=lambda lang: i18n))
+                self.assertFalse(await pw.check_next(Bot(), None, None))  # read once for everybody, not due again
+            self.assertEqual(read.await_count, int(result))
+            return sorted(sent)
+
+        for target in (patch.object(playlist_follow, 'cache_set', cache_set), patch.object(buttons, 'cache_get', cache_get),
+                       patch.object(pw, 'database_manager', NS(async_session=self.sessions)), patch.object(pw, 'send_track', send_track)):
+            target.start()
+            self.addCleanup(target.stop)
+
+        call = await follow(1)
+        self.assertEqual(call.answer.await_args.args[0], 'watch-on')
+        await follow(2)
+        self.assertEqual(await check(2, 1), [])  # another order, nothing new
+        self.assertEqual(await check(1), [])  # an incomplete list
+        moved = tracks(1)[0] | {'id': 'other'}  # the same recording under a new id
+        self.assertEqual(pw.new_tracks([moved, *tracks(3, 3)], NS(seen=['id1', 'ISRC1'], offered=[])), tracks(3))
+        self.assertEqual(await check(1, 2, 3), [(1, 'id3'), (2, 'id3')])
+        self.assertIn('Mix &lt;1&gt;', texts[0][1])
+        self.assertEqual(await check(1, 2, 3), [])
+
+        # a temporary failure is repeated, a track that can't be had is named once
+        fail['id4'] = BotError(code=ErrorCode.INTERNAL_ERROR)
+        self.assertEqual(await check(1, 2, 3, 4), [])
+        self.assertEqual(texts, [])
+        fail['id4'] = BotError(code=ErrorCode.TRACK_NOT_FOUND)
+        await check(1, 2, 3, 4)
+        self.assertIn('skipped-track', texts[0][1])
+        await check(1, 2, 3, 4)
+        self.assertEqual(texts, [])
+
+        # one blocked follower does not stop the other
+        fail[1] = TelegramForbiddenError(method=NS(), message='blocked')
+        self.assertEqual(await check(1, 5), [(2, 'id5')])
+        async with self.sessions() as s:
+            self.assertIsNotNone((await get_user(s, 1)).blocked_at)
+        self.assertEqual(await check(1, 5, 6), [(2, 'id6')])
+
+        # many at once: one offer, and its button works once
+        many = range(10, 25)
+        self.assertEqual(await check(1, *many), [])
+        self.assertEqual([b.split(':')[0] for b in texts[0][2]], ['watch_all', 'watch_off'])
+        await check(1, *many)
+        self.assertEqual(texts, [])
+        async with self.sessions() as s:
+            [watch] = await list_watches(s, 2)
+            self.assertEqual(await take_offered(s, watch.id, 1), set())  # someone else's button
+            press = NS(data=f'watch_all:{watch.id}', from_user=NS(id=2), bot=Bot(), answer=AsyncMock(),
+                       message=NS(message_id=7, edit_reply_markup=AsyncMock()))
+            with patch.object(buttons, 'read_metadata', AsyncMock(side_effect=BotError(code=ErrorCode.INTERNAL_ERROR))), \
+                    self.assertRaises(BotError):
+                await buttons.download_offered(press, i18n, s, None)
+            with patch.object(buttons, 'read_metadata', AsyncMock(return_value=playlist(1, 99, *many))), \
+                    patch.object(buttons, 'dispatch_music', AsyncMock()) as dispatch:
+                await buttons.download_offered(press, i18n, s, None)
+                await buttons.download_offered(press, i18n, s, None)
+            dispatch.assert_awaited_once()
+            self.assertEqual(dispatch.await_args.args[0]['tracks'], tracks(*many))
+            self.assertEqual(press.answer.await_args.args[0], 'watch-nothing')
+            await add_keys(s, watch.id, offered=[k for i in many for k in (f'id{i}', f'ISRC{i}')])
+            self.assertEqual(await take_offered(s, watch.id, 2), {k for i in many for k in (f'id{i}', f'ISRC{i}')})
+            self.assertEqual(await take_offered(s, watch.id, 2), set())
+            await s.commit()
+        self.assertEqual(await check(1, *many), [])
+
+        # an outage changes nothing, a deleted playlist is dropped after a day
+        for _ in range(6):
+            await check(error=BotError(code=ErrorCode.INTERNAL_ERROR))
+        for _ in range(3):
+            await check(error=BotError(code=ErrorCode.NOT_FOUND))
+        self.assertEqual(texts, [])
+        await check(error=BotError(code=ErrorCode.NOT_FOUND))
+        self.assertIn('watch-gone', texts[0][1])
+        async with self.sessions() as s:
+            self.assertEqual(await list_watches(s, 2), [])
+
+            # the limit holds for simultaneous presses too
+            async def add(i):
+                async with self.sessions() as own:
+                    result = await add_watch(own, 3, 'Spotify', f'P{i}', 'u', 't', [], 3, pw.utcnow())
+                    await own.commit()
+                    return result
+            added = await asyncio.gather(*(add(i) for i in range(8)))
+            self.assertEqual(sum(bool(a) for a in added), 3)
+            self.assertEqual(len(await list_watches(s, 3)), 3)
+
+            self.assertEqual(len(await list_watches(s, 1)), 1)
+            menu = NS(settings=NS(back=lambda: 'back'), get=i18n.get)
+            [mine] = await list_watches(s, 1)
+            with patch.object(buttons, 'safe_edit_text', AsyncMock()) as edit:
+                await buttons.watch_list(NS(data=f'watch_del:{mine.id}', from_user=NS(id=2), answer=AsyncMock()), menu, s)
+                self.assertEqual(len(await list_watches(s, 1)), 1)  # someone else's playlist stays
+                for data, text in (('watch_list', "watch-list{'count': 1, 'limit': 3}"), (f'watch_del:{mine.id}', "watch-list-empty{'limit': 3}")):
+                    await buttons.watch_list(NS(data=data, from_user=NS(id=1), answer=AsyncMock()), menu, s)
+                    self.assertEqual(edit.await_args.args[1], text)
+            await add_watch(s, 1, 'Spotify', 'P', 'u', 't', [], 3, pw.utcnow())
+            (await get_user(s, 1)).blocked_at = pw.utcnow() - datetime.timedelta(days=31)
+            await s.commit()
+            await purge_departed(s)
+            self.assertEqual(await list_watches(s, 1), [])
 
     async def test_music_refresh_queue(self):
         import datetime

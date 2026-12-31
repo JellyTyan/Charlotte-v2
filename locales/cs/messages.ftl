@@ -10,6 +10,7 @@ msg-help =
       /help — Nápověda
       /settings — Nastavení
       /saves — Moje knihovna médií
+      /playlists — Playlisty, které sleduji
       /copy — Zkopírovat média do schránky
       /support — Podpořit projekt
       /cancel — Zrušit stahování

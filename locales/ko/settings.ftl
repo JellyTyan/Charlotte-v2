@@ -165,3 +165,31 @@ cunban-success = 사용자 <code>{ $user_id }</code>의 이 채팅 차단을 해
 cbanlist-empty = 이 채팅에는 차단된 사용자가 없어.
 cbanlist-title = <b>채팅 차단 목록:</b>
 btn-unban-user = ❌ { $user_id } 차단 해제
+
+# Followed playlists, see handlers/playlists.py
+btn-playlist-watches = 🔔 플레이리스트
+watch-btn-on = 🔔 플레이리스트 팔로우
+watch-btn-off = 🔕 팔로우 취소
+watch-btn-all = ⬇️ 모두 다운로드
+watch-on = 팔로우했어! 새 곡이 올라오면 여기로 보내 줄게. 하루에 몇 번씩 확인해.
+watch-off = 이제 이 플레이리스트는 팔로우하지 않아.
+watch-limit = 이미 플레이리스트 { $limit }개를 팔로우하고 있어. 이게 최대야. /settings 에서 뺄 수 있어
+watch-limit-free = 이미 플레이리스트 { $limit }개를 팔로우하고 있어. 후원자는 { $sponsor }개까지 가능해. /settings 에서 뺄 수 있어
+watch-expired = 이 버튼은 만료됐어. 플레이리스트 링크를 다시 보내 줘.
+watch-new = 🔔 플레이리스트 { $title }에 새 곡이 있어
+watch-many = 🔔 플레이리스트 { $title }의 새 곡: { $count }곡. 다운로드할까?
+watch-gone = 플레이리스트 { $title }이(가) 더는 열리지 않아. 삭제됐거나 비공개가 된 것 같아. 팔로우를 멈췄어.
+watch-nothing = 이 곡들은 이미 다운로드했거나 플레이리스트에 더는 없어.
+watch-list =
+    🔔 팔로우 중인 플레이리스트: { $count }/{ $limit }. 새 곡은 여기로 보내 줄게.
+
+    팔로우를 취소하려면 플레이리스트를 눌러.
+watch-list-empty =
+    🔔 아직 팔로우하는 플레이리스트가 없어.
+
+    아래 버튼으로 추가해 줘. 다운로드하지 않고 새 곡만 보내 줄게. 최대 { $limit }개까지 고를 수 있어.
+watch-btn-add = ➕ 플레이리스트 추가
+# Must start with ➕, see handlers/playlists.py
+watch-add = ➕ 이 메시지에 플레이리스트 링크로 답장해 줘.
+watch-added = 🔔 플레이리스트 { $title } 팔로우를 시작했어! 지금 곡 수: { $count }.
+watch-not-playlist = 이건 플레이리스트 링크가 아니야. Spotify, Apple Music, Deezer, YouTube Music, SoundCloud 플레이리스트를 팔로우할 수 있어.

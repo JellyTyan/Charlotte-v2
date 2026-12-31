@@ -1,4 +1,5 @@
 import logging
+import re
 from aiogram import BaseMiddleware
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import TelegramObject, Message
@@ -17,6 +18,10 @@ SERVICES = (
     "applemusic", "douyin", "deezer", "instagram", "pinterest", "pixiv", "reddit",
     "soundcloud", "spotify", "tiktok", "twitter", "youtube", "ytmusic",
 )
+
+# Hundreds of songs: private chats only, a group is not flooded because someone shared an artist.
+ARTIST_LINK = re.compile(r"(?:open\.spotify|music\.apple|deezer)\.com/(?:[\w-]+/)?artist/")
+
 
 async def bot_can_post(event: Message, session: AsyncSession) -> bool:
     """False if the bot is muted in this group: downloading would only end in a pile of failed sends.
@@ -49,6 +54,8 @@ class ServiceBlockMiddleware(BaseMiddleware):
         # The router that matched the link knows the service: no second list of domains to keep in step.
         router = data.get("event_router")
         service = router.name if router and router.name in SERVICES and "://" in event.text else None
+        if service and event.chat.id < 0 and ARTIST_LINK.search(event.text):
+            return
         settings = None
         session = data.get("db_session")
         if service and session:

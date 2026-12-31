@@ -9,6 +9,7 @@ msg-help =
       /help — Yardım
       /settings — Ayarlar
       /saves — Medya arşivim
+      /playlists — Takip ettiğim listeler
       /copy — Medyayı panoya kopyala
       /support — Projeyi destekle
       /cancel — İndirmeyi iptal et

@@ -55,14 +55,16 @@ services:
     profiles: [production-only]
   # Docker Desktop: Wireproxy cannot read files bind-mounted from macOS, so
   # scripts/setup-engine.sh puts the keys into named volumes.
+  # The tunnel key is the server's: two copies at once knock each other out, so only with DEV_TUNNELS=1.
   wg-1:
+    profiles: [tunnels]
     volumes: !override ["wg-1:/etc/wireproxy:ro"]
     secrets: !reset []
   # Its image and registration exist only on the server.
   warp:
     profiles: [production-only]
   gateway:
-    depends_on: !override [wg-1]
+    depends_on: !override []
 volumes:
   wg-1:
     name: charlotte-dev-wg-1

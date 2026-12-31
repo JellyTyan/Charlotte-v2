@@ -165,3 +165,31 @@ cunban-success = Người dùng <code>{ $user_id }</code> đã được bỏ ch�
 cbanlist-empty = Chat này không có người dùng nào bị chặn.
 cbanlist-title = <b>Danh sách chặn của chat:</b>
 btn-unban-user = ❌ Bỏ chặn { $user_id }
+
+# Followed playlists, see handlers/playlists.py
+btn-playlist-watches = 🔔 Playlist
+watch-btn-on = 🔔 Theo dõi playlist
+watch-btn-off = 🔕 Bỏ theo dõi
+watch-btn-all = ⬇️ Tải tất cả
+watch-on = Mình đang theo dõi rồi! Có bài mới là mình gửi vào đây. Mình kiểm tra vài lần mỗi ngày.
+watch-off = Mình không theo dõi playlist này nữa.
+watch-limit = Bạn đang theo dõi { $limit } playlist, đó là tối đa rồi. Có thể bỏ bớt trong /settings
+watch-limit-free = Bạn đang theo dõi { $limit } playlist. Người tài trợ được theo dõi { $sponsor }. Có thể bỏ bớt trong /settings
+watch-expired = Nút này hết hạn rồi. Gửi lại link playlist cho mình nhé.
+watch-new = 🔔 Có bài mới trong playlist { $title }
+watch-many = 🔔 Số bài mới trong playlist { $title }: { $count }. Tải về nhé?
+watch-gone = Playlist { $title } không mở được nữa: đã bị xóa hoặc chuyển sang riêng tư. Mình ngừng theo dõi rồi.
+watch-nothing = Các bài này đã được tải hoặc không còn trong playlist.
+watch-list =
+    🔔 Playlist mình đang theo dõi: { $count }/{ $limit }. Bài mới mình gửi vào đây.
+
+    Chạm vào playlist để bỏ theo dõi.
+watch-list-empty =
+    🔔 Mình chưa theo dõi playlist nào.
+
+    Thêm playlist bằng nút bên dưới: mình không tải nó, chỉ gửi các bài mới. Bạn chọn được tối đa { $limit } playlist.
+watch-btn-add = ➕ Thêm playlist
+# Must start with ➕, see handlers/playlists.py
+watch-add = ➕ Trả lời tin nhắn này bằng link playlist nhé.
+watch-added = 🔔 Mình đang theo dõi playlist { $title }! Số bài hiện có: { $count }.
+watch-not-playlist = Đây không phải link playlist. Mình theo dõi được playlist từ Spotify, Apple Music, Deezer, YouTube Music, SoundCloud.

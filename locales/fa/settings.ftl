@@ -164,3 +164,31 @@ cunban-success = کاربر <code>{ $user_id }</code> در این گفتگو ر�
 cbanlist-empty = هیچ کاربر مسدودشده‌ای در این گفتگو نیست.
 cbanlist-title = <b>لیست مسدودشده‌های گفتگو:</b>
 btn-unban-user = ❌ رفع مسدودیت { $user_id }
+
+# Followed playlists, see handlers/playlists.py
+btn-playlist-watches = 🔔 پلی‌لیست‌ها
+watch-btn-on = 🔔 دنبال کردن پلی‌لیست
+watch-btn-off = 🔕 دنبال نکن
+watch-btn-all = ⬇️ دانلود همه
+watch-on = حواسم بهش هست! هر وقت آهنگ جدیدی اضافه بشه، همین‌جا می‌فرستمش. روزی چند بار سر می‌زنم.
+watch-off = دیگه این پلی‌لیست رو دنبال نمی‌کنم.
+watch-limit = الان { $limit } پلی‌لیست رو دنبال می‌کنی و این حداکثره. از /settings می‌تونی چندتا رو حذف کنی
+watch-limit-free = الان { $limit } پلی‌لیست رو دنبال می‌کنی. حامی‌ها می‌تونن { $sponsor } تا داشته باشن. از /settings می‌تونی چندتا رو حذف کنی
+watch-expired = این دکمه قدیمی شده. لینک پلی‌لیست رو دوباره بفرست.
+watch-new = 🔔 تازه‌های پلی‌لیست { $title }
+watch-many = 🔔 آهنگ‌های جدید پلی‌لیست { $title }: { $count }. دانلودشون کنم؟
+watch-gone = پلی‌لیست { $title } دیگه باز نمی‌شه: حذف یا خصوصی شده. دیگه دنبالش نمی‌کنم.
+watch-nothing = این آهنگ‌ها قبلاً دانلود شدن یا دیگه توی پلی‌لیست نیستن.
+watch-list =
+    🔔 پلی‌لیست‌هایی که دنبال می‌کنم: { $count } از { $limit }. آهنگ‌های جدید رو همین‌جا می‌فرستم.
+
+    برای دنبال نکردن، روی پلی‌لیست بزن.
+watch-list-empty =
+    🔔 هنوز هیچ پلی‌لیستی رو دنبال نمی‌کنم.
+
+    با دکمهٔ پایین یکی اضافه کن: دانلودش نمی‌کنم، فقط آهنگ‌های جدیدش رو می‌فرستم. حداکثر { $limit } پلی‌لیست.
+watch-btn-add = ➕ افزودن پلی‌لیست
+# Must start with ➕, see handlers/playlists.py
+watch-add = ➕ لینک پلی‌لیست رو در جواب همین پیام بفرست.
+watch-added = 🔔 دارم پلی‌لیست { $title } رو دنبال می‌کنم! تعداد آهنگ‌های فعلی: { $count }.
+watch-not-playlist = این لینک پلی‌لیست نیست. می‌تونم پلی‌لیست‌های این سرویس‌ها رو دنبال کنم: Spotify, Apple Music, Deezer, YouTube Music, SoundCloud.

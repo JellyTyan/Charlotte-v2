@@ -197,3 +197,24 @@ class PublicSavesBan(Base):
         nullable=False
     )
 
+
+class PlaylistWatch(Base):
+    """A playlist whose new tracks the user receives (tasks/playlist_watch.py)."""
+    __tablename__ = "playlist_watches"
+    __table_args__ = (
+        UniqueConstraint("user_id", "service", "playlist_id", name="uq_playlist_watches_user_playlist"),
+        Index("ix_playlist_watches_check_at", "check_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger)
+    service: Mapped[str] = mapped_column(String(32))
+    playlist_id: Mapped[str] = mapped_column(String(255))
+    url: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    # ids and ISRCs of every track the user has got; never trimmed, a service may return an incomplete list
+    seen: Mapped[list[str]] = mapped_column(JSONB, server_default="[]")
+    # the same for tracks behind an unpressed "Download all" button
+    offered: Mapped[list[str]] = mapped_column(JSONB, server_default="[]")
+    fails: Mapped[int] = mapped_column(Integer, server_default="0")
+    check_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True))

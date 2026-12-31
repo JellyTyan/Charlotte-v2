@@ -9,6 +9,7 @@ msg-help =
       /help — Aiuto
       /settings — Impostazioni
       /saves — La mia libreria
+      /playlists — Playlist che seguo
       /copy — Copia contenuti negli appunti
       /support — Sostieni il progetto
       /cancel — Annulla il download

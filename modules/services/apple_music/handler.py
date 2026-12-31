@@ -21,7 +21,7 @@ from modules.services._music_tracks import (
 apple_router = Router(name="applemusic")
 logger = logging.getLogger(__name__)
 
-APPLE_REGEX = r"https?:\/\/music\.apple\.com\/(?:[a-z]{2}\/)?(?:album|playlist|song)\/\S+"
+APPLE_REGEX = r"https?:\/\/music\.apple\.com\/(?:[a-z]{2}\/)?(?:album|playlist|song|artist)\/\S+"
 
 
 async def process_track(
@@ -54,7 +54,7 @@ async def apple_handler(
     url = extract_url(APPLE_REGEX, message.text)
     if not url:
         return
-    url = re.sub(r"music\.apple\.com/(album|playlist|song)/", r"music.apple.com/us/\1/", url)  # add storefront core expects
+    url = re.sub(r"music\.apple\.com/(album|playlist|song|artist)/", r"music.apple.com/us/\1/", url)  # add storefront core expects
     chat_id = message.chat.id
     user_id = message.from_user.id
 

@@ -9,6 +9,7 @@ msg-help =
       /help — Aide
       /settings — Paramètres
       /saves — Ma médiathèque
+      /playlists — Les playlists que je suis
       /copy — Copier un média dans le presse-papiers
       /support — Soutenir le projet
       /cancel — Annuler le téléchargement

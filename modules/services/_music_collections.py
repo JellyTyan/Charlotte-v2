@@ -18,6 +18,7 @@ from models.settings import ChatSettingsJson, UserSettingsJson
 from tasks.task_manager import DownloadQueueFull, task_manager
 from utils import handle_lossless_response
 from utils.error_messages import get_i18n_error_message
+from utils.playlist_follow import follow_button, instead_of_download
 from utils.text_utils import escape_html
 
 
@@ -31,17 +32,21 @@ async def fetch_metadata(
 ) -> dict:
     async with action_sender.choose_sticker(bot=message.bot, chat_id=message.chat.id):
         await db_session.commit()  # Release the DB connection before core I/O.
-        try:
-            response = await http_client.post(
-                f"{settings.LOSSLESS_CORE_URL.rstrip('/')}/metadata", json={"url": url},
-                timeout=METADATA_TIMEOUT,
-            )
-        except httpx.HTTPError as e:
-            raise BotError(
-                code=ErrorCode.INTERNAL_ERROR, url=url, service=service, is_logged=True, critical=True,
-                message=f"Music metadata request failed: {type(e).__name__}: {e}",
-            ) from e
-        return handle_lossless_response(response, url, service)
+        return await read_metadata(http_client, url, service)
+
+
+async def read_metadata(http_client: httpx.AsyncClient, url: str, service: Services) -> dict:
+    try:
+        response = await http_client.post(
+            f"{settings.LOSSLESS_CORE_URL.rstrip('/')}/metadata", json={"url": url},
+            timeout=METADATA_TIMEOUT,
+        )
+    except httpx.HTTPError as e:
+        raise BotError(
+            code=ErrorCode.INTERNAL_ERROR, url=url, service=service, is_logged=True, critical=True,
+            message=f"Music metadata request failed: {type(e).__name__}: {e}",
+        ) from e
+    return handle_lossless_response(response, url, service)
 
 
 async def dispatch_music(
@@ -59,6 +64,9 @@ async def dispatch_music(
     stop_on_queue_full: bool = True,
     skip_unexpected_errors: bool = True,
 ) -> None:
+    if only_follow := instead_of_download.get():
+        await only_follow(metadata, url, service)
+        return
     if metadata["type"] == "song":
         await download_track(metadata, url)
         return
@@ -74,7 +82,10 @@ async def dispatch_music(
             service=service,
         )
 
-    text = f"{escape_html(metadata['title'])} by {escape_html(metadata['author'])}\n"
+    if message.chat.id < 0 and str(metadata.get("id", "")).startswith("artist-"):  # a short link; plain ones stop in ServiceBlockMiddleware
+        return
+
+    text = escape_html(" by ".join(filter(None, (metadata["title"], metadata["author"])))) + "\n"  # an artist's songs have no author
     if metadata.get("description"):
         # Spotify sends HTML here, the others plain text.
         description = html.unescape(re.sub(r"</?[a-zA-Z][^>]*>", "", metadata["description"]))
@@ -131,7 +142,8 @@ async def dispatch_music(
                 await tell_skipped(track_meta, number, ErrorCode.INTERNAL_ERROR)
                 failed_count += 1
 
+    follow = await follow_button(metadata, url, service, message.chat.id, user_id, db_session, i18n)
     if failed_count == 0:
-        await message.answer(i18n.get("all-tracks-success"))
+        await message.answer(i18n.get("all-tracks-success"), reply_markup=follow)
     else:
-        await message.answer(i18n.get("download-stats", success=success_count, failed=failed_count))
+        await message.answer(i18n.get("download-stats", success=success_count, failed=failed_count), reply_markup=follow)

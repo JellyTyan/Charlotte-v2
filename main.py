@@ -123,7 +123,7 @@ async def main():
         await set_default_commands(bot)
         # Preserve payments; the stale-update middleware discards old messages.
         await bot.delete_webhook(drop_pending_updates=False)
-        dp.workflow_data["scheduled_tasks"] = start_scheduled_tasks(bot)
+        dp.workflow_data["scheduled_tasks"] = start_scheduled_tasks(bot, translator_hub)
         logger.info("Bot ready to receive messages")
         await dp.start_polling(bot, tasks_shutdown_timeout=60)
     finally:

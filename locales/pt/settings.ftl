@@ -165,3 +165,31 @@ cunban-success = Desbloqueei o usuário <code>{ $user_id }</code> neste chat.
 cbanlist-empty = Não tem ninguém bloqueado neste chat.
 cbanlist-title = <b>Bloqueados no chat:</b>
 btn-unban-user = ❌ Desbloquear { $user_id }
+
+# Followed playlists, see handlers/playlists.py
+btn-playlist-watches = 🔔 Playlists
+watch-btn-on = 🔔 Seguir a playlist
+watch-btn-off = 🔕 Deixar de seguir
+watch-btn-all = ⬇️ Baixar todas
+watch-on = Estou seguindo! Quando aparecer uma música nova, mando aqui. Verifico algumas vezes por dia.
+watch-off = Não sigo mais esta playlist.
+watch-limit = Você já segue { $limit } playlists, é o máximo. Dá para remover alguma em /settings
+watch-limit-free = Você já segue { $limit } playlists. Apoiadores podem seguir { $sponsor }. Dá para remover alguma em /settings
+watch-expired = Este botão expirou. Me manda o link da playlist de novo.
+watch-new = 🔔 Novidade na playlist { $title }
+watch-many = 🔔 Músicas novas na playlist { $title }: { $count }. Quer baixar?
+watch-gone = A playlist { $title } não abre mais: foi apagada ou ficou privada. Parei de seguir.
+watch-nothing = Essas músicas já foram baixadas ou não estão mais na playlist.
+watch-list =
+    🔔 Playlists que eu sigo: { $count } de { $limit }. Mando as músicas novas aqui.
+
+    Toque numa playlist para deixar de seguir.
+watch-list-empty =
+    🔔 Ainda não sigo nenhuma playlist.
+
+    Adicione uma com o botão abaixo: não vou baixar, só mando as músicas novas. Dá para seguir até { $limit }.
+watch-btn-add = ➕ Adicionar playlist
+# Must start with ➕, see handlers/playlists.py
+watch-add = ➕ Responda a esta mensagem com o link de uma playlist.
+watch-added = 🔔 Estou seguindo a playlist { $title }! Músicas no momento: { $count }.
+watch-not-playlist = Isso não é um link de playlist. Consigo seguir playlists de Spotify, Apple Music, Deezer, YouTube Music, SoundCloud.

@@ -9,6 +9,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 from models.settings import UserSettingsJson
 from storage.cache import redis_client as redis_module
 from utils.ephemeral import delete_later
+from utils.playlist_follow import instead_of_download
 
 logger = logging.getLogger(__name__)
 
@@ -111,6 +112,6 @@ class TipsMiddleware(BaseMiddleware):
 
     async def __call__(self, handler, event, data):
         result = await handler(event, data)
-        if event.from_user:
+        if event.from_user and not instead_of_download.get():  # following a playlist downloads nothing
             await maybe_tip(event, event.from_user.id, data.get("i18n"), self.service)
         return result

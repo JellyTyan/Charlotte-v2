@@ -85,6 +85,15 @@ class TipsTests(unittest.IsolatedAsyncioTestCase):
             await tips.TipsMiddleware('tiktok')(AsyncMock(side_effect=ValueError), message, {'i18n': self.i18n})
         tip.assert_not_awaited()
 
+    async def test_no_tip_when_a_playlist_is_only_followed(self):
+        with patch.object(tips, 'maybe_tip', AsyncMock()) as tip:
+            following = tips.instead_of_download.set(AsyncMock())
+            await tips.TipsMiddleware('spotify')(AsyncMock(), self.message(), {'i18n': self.i18n})
+            tip.assert_not_awaited()
+            tips.instead_of_download.reset(following)
+            await tips.TipsMiddleware('spotify')(AsyncMock(), self.message(), {'i18n': self.i18n})
+            tip.assert_awaited_once()
+
     async def test_off_button(self):
         user, save = UserSettingsJson(), AsyncMock()
         callback = NS(from_user=NS(id=5), message=None, answer=AsyncMock())

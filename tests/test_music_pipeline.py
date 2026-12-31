@@ -49,6 +49,7 @@ manager = NS(run_media_download=AsyncMock(), run_download=AsyncMock(side_effect=
 cache = AsyncMock()
 sender = NS(send=AsyncMock(), send_cached=AsyncMock(return_value=True))
 report = AsyncMock()
+follow = AsyncMock()
 user_settings = AsyncMock()
 chat_settings = AsyncMock()
 resolve = AsyncMock()
@@ -70,6 +71,7 @@ dependencies = {
     'utils': module('utils', handle_lossless_response=lambda response, url, service: response,
                     extract_url=lambda regex, text: re.search(regex, text)[0] if re.search(regex, text) else None),
     'core.error_handler': module('core.error_handler', report_error=report),
+    'utils.playlist_follow': module('utils.playlist_follow', follow_button=follow, instead_of_download=NS(get=lambda: None)),
 }
 tracks = load('stage44_tracks', 'modules/services/_music_tracks.py', dependencies)
 collections = load('stage44_collections', 'modules/services/_music_collections.py', dependencies)
@@ -361,6 +363,15 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
                                     service=Services.SOUNDCLOUD, skip_unexpected_errors=False)
         self.message.answer.assert_not_awaited()
 
+    async def test_artist_behind_a_short_link_is_ignored_in_groups(self):
+        callback = AsyncMock(return_value=True)
+        artist = {**album(TRACK), 'id': 'artist-7'}
+        await self.dispatch(artist, callback)
+        callback.assert_awaited_once()
+        self.message.chat.id = -100
+        await self.dispatch(artist, callback)
+        callback.assert_awaited_once()
+
     async def test_group_playlist_permission_and_unknown_type(self):
         self.message.chat.id = -100
         group = ChatSettingsJson()
@@ -380,6 +391,9 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
         cases = [('spotify', 'spotify_handler', 'https://open.spotify.com/intl-pl/track/abc', 'https://open.spotify.com/track/abc'),
                  ('apple_music', 'apple_handler', 'https://music.apple.com/album/123', 'https://music.apple.com/us/album/123'),
                  ('deezer', 'deezer_handler', 'https://deezer.com/track/123', 'https://www.deezer.com/en/track/123'),
+                 ('spotify', 'spotify_handler', 'https://open.spotify.com/intl-pl/artist/abc', 'https://open.spotify.com/artist/abc'),
+                 ('apple_music', 'apple_handler', 'https://music.apple.com/artist/x/123', 'https://music.apple.com/us/artist/x/123'),
+                 ('deezer', 'deezer_handler', 'https://deezer.com/artist/123', 'https://www.deezer.com/en/artist/123'),
                  ('soundcloud', 'soundcloud_handler', 'https://soundcloud.com/user/song', 'https://soundcloud.com/user/song'),
                  ('ytmusic', 'ytmusic_handler', 'https://music.youtube.com/watch?v=abc', 'https://music.youtube.com/watch?v=abc')]
         user_settings.return_value = UserSettingsJson()

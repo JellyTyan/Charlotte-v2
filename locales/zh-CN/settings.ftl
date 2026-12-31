@@ -165,3 +165,31 @@ cunban-success = 用户 <code>{ $user_id }</code> 已在这个聊天中解除封
 cbanlist-empty = 这个聊天里没有被封禁的用户。
 cbanlist-title = <b>聊天封禁名单：</b>
 btn-unban-user = ❌ 解除封禁 { $user_id }
+
+# Followed playlists, see handlers/playlists.py
+btn-playlist-watches = 🔔 歌单
+watch-btn-on = 🔔 关注这个歌单
+watch-btn-off = 🔕 取消关注
+watch-btn-all = ⬇️ 全部下载
+watch-on = 已经关注啦！有新歌我就发到这里。我每天会检查几次。
+watch-off = 我不再关注这个歌单了。
+watch-limit = 你已经关注了 { $limit } 个歌单，这是上限。可以在 /settings 里移除一些
+watch-limit-free = 你已经关注了 { $limit } 个歌单。赞助者可以关注 { $sponsor } 个。可以在 /settings 里移除一些
+watch-expired = 这个按钮已经过期了，请再发一次歌单链接。
+watch-new = 🔔 歌单 { $title } 有新歌
+watch-many = 🔔 歌单 { $title } 的新歌：{ $count } 首。要下载吗？
+watch-gone = 歌单 { $title } 打不开了：可能被删除或设为私密。我已经取消关注。
+watch-nothing = 这些歌已经下载过，或者已经不在歌单里了。
+watch-list =
+    🔔 我关注的歌单：{ $count } / { $limit }。新歌会发到这里。
+
+    点一下歌单即可取消关注。
+watch-list-empty =
+    🔔 我还没有关注任何歌单。
+
+    点下面的按钮添加歌单：我不会下载它，只会发送新歌。最多可以关注 { $limit } 个。
+watch-btn-add = ➕ 添加歌单
+# Must start with ➕, see handlers/playlists.py
+watch-add = ➕ 请用歌单链接回复这条消息。
+watch-added = 🔔 我开始关注歌单 { $title } 啦！现在有 { $count } 首歌。
+watch-not-playlist = 这不是歌单链接。我可以关注这些平台的歌单：Spotify, Apple Music, Deezer, YouTube Music, SoundCloud。

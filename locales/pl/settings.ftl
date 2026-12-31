@@ -164,3 +164,31 @@ cunban-success = Użytkownik <code>{ $user_id }</code> został odblokowany na ty
 cbanlist-empty = Brak zablokowanych użytkowników na tym czacie.
 cbanlist-title = <b>Lista zablokowanych na czacie:</b>
 btn-unban-user = ❌ Odblokuj { $user_id }
+
+# Followed playlists, see handlers/playlists.py
+btn-playlist-watches = 🔔 Playlisty
+watch-btn-on = 🔔 Obserwuj playlistę
+watch-btn-off = 🔕 Nie obserwuj
+watch-btn-all = ⬇️ Pobierz wszystkie
+watch-on = Obserwuję! Gdy pojawi się nowy utwór, przyślę go tutaj. Sprawdzam kilka razy dziennie.
+watch-off = Nie obserwuję już tej playlisty.
+watch-limit = Liczba obserwowanych playlist to już { $limit }, więcej się nie da. Zbędne możesz usunąć w /settings
+watch-limit-free = Liczba obserwowanych playlist to już { $limit }. Sponsorzy mogą mieć ich { $sponsor }. Zbędne możesz usunąć w /settings
+watch-expired = Ten przycisk jest już nieaktualny. Wyślij mi link do playlisty jeszcze raz.
+watch-new = 🔔 Nowość na playliście { $title }
+watch-many = 🔔 Nowe utwory na playliście { $title }: { $count }. Pobrać je?
+watch-gone = Playlista { $title } już się nie otwiera: została usunięta albo ukryta. Przestałam ją obserwować.
+watch-nothing = Te utwory są już pobrane albo nie ma ich już na playliście.
+watch-list =
+    🔔 Obserwowane playlisty: { $count } z { $limit }. Nowe utwory przysyłam tutaj.
+
+    Naciśnij playlistę, żeby przestać ją obserwować.
+watch-list-empty =
+    🔔 Na razie nie obserwuję żadnej playlisty.
+
+    Dodaj playlistę przyciskiem poniżej: nie pobiorę jej, przyślę tylko nowe utwory. Limit playlist: { $limit }.
+watch-btn-add = ➕ Dodaj playlistę
+# Must start with ➕, see handlers/playlists.py
+watch-add = ➕ Odpowiedz na tę wiadomość linkiem do playlisty.
+watch-added = 🔔 Obserwuję playlistę { $title }! Liczba utworów teraz: { $count }.
+watch-not-playlist = To nie jest link do playlisty. Umiem obserwować playlisty z Spotify, Apple Music, Deezer, YouTube Music, SoundCloud.

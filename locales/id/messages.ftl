@@ -9,6 +9,7 @@ msg-help =
       /help — Bantuan
       /settings — Pengaturan
       /saves — Perpustakaan mediaku
+      /playlists — Playlist yang kuikuti
       /copy — Salin media ke papan klip
       /support — Dukung proyek
       /cancel — Batalkan unduhan

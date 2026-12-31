@@ -165,3 +165,31 @@ cunban-success = <code>{ $user_id }</code> kullanıcısının bu sohbetteki enge
 cbanlist-empty = Bu sohbette engellenen kimse yok.
 cbanlist-title = <b>Sohbetin engel listesi:</b>
 btn-unban-user = ❌ { $user_id } engelini kaldır
+
+# Followed playlists, see handlers/playlists.py
+btn-playlist-watches = 🔔 Çalma listeleri
+watch-btn-on = 🔔 Listeyi takip et
+watch-btn-off = 🔕 Takibi bırak
+watch-btn-all = ⬇️ Hepsini indir
+watch-on = Takipteyim! Yeni bir şarkı eklenince buraya göndereceğim. Günde birkaç kez bakıyorum.
+watch-off = Bu listeyi artık takip etmiyorum.
+watch-limit = Zaten { $limit } liste takip ediyorsun, en fazla bu kadar. /settings bölümünden bazılarını kaldırabilirsin
+watch-limit-free = Zaten { $limit } liste takip ediyorsun. Destekçiler { $sponsor } liste takip edebilir. /settings bölümünden bazılarını kaldırabilirsin
+watch-expired = Bu düğmenin süresi doldu. Liste bağlantısını tekrar gönder.
+watch-new = 🔔 Listede yenilik var: { $title }
+watch-many = 🔔 { $title } listesindeki yeni şarkılar: { $count }. İndireyim mi?
+watch-gone = { $title } listesi artık açılmıyor: silinmiş ya da gizlenmiş. Takibi bıraktım.
+watch-nothing = Bu şarkılar zaten indirildi ya da artık listede yok.
+watch-list =
+    🔔 Takip ettiğim listeler: { $count }/{ $limit }. Yeni şarkıları buraya gönderiyorum.
+
+    Takibi bırakmak için listeye dokun.
+watch-list-empty =
+    🔔 Şu an hiçbir listeyi takip etmiyorum.
+
+    Aşağıdaki düğmeyle bir liste ekle: listeyi indirmeyeceğim, sadece yeni şarkıları göndereceğim. En fazla { $limit } liste seçebilirsin.
+watch-btn-add = ➕ Liste ekle
+# Must start with ➕, see handlers/playlists.py
+watch-add = ➕ Bu mesajı bir çalma listesi bağlantısıyla yanıtla.
+watch-added = 🔔 { $title } listesini takip ediyorum! Şu anki şarkı sayısı: { $count }.
+watch-not-playlist = Bu bir çalma listesi bağlantısı değil. Şu servislerdeki listeleri takip edebilirim: Spotify, Apple Music, Deezer, YouTube Music, SoundCloud.

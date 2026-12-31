@@ -177,7 +177,8 @@ def build_main_keyboard(settings, i18n: TranslatorRunner, is_group: bool = False
             InlineKeyboardButton(
                 text=i18n.get("btn-tips", is_enabled='true' if settings.profile.tips else 'false'),
                 callback_data="menu_profile_tips"
-            )
+            ),
+            InlineKeyboardButton(text=i18n.get("btn-playlist-watches"), callback_data="watch_list"),
         ])
         keyboards.append([
             InlineKeyboardButton(text=f"{i18n.get('btn-experimental')}", callback_data="settings_experimental")

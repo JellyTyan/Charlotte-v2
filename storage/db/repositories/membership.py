@@ -2,7 +2,7 @@
 import datetime
 from sqlalchemy import select, func, or_, delete
 from sqlalchemy.ext.asyncio import AsyncSession
-from ..models import Users, Chats
+from ..models import Users, Chats, PlaylistWatch
 from storage.cache.redis_client import cache_delete
 
 
@@ -26,6 +26,8 @@ async def purge_departed(session: AsyncSession) -> tuple[int, int]:
     gone_users = (await session.execute(
         delete(Users).where(Users.blocked_at < cutoff, ~_protected_user(), Users.is_banned.is_not(True)).returning(Users.user_id)
     )).scalars().all()
+    if gone_users:
+        await session.execute(delete(PlaylistWatch).where(PlaylistWatch.user_id.in_(gone_users)))
     gone_chats = (await session.execute(
         delete(Chats).where(Chats.left_at < cutoff).returning(Chats.chat_id)
     )).scalars().all()

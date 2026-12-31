@@ -164,3 +164,31 @@ cunban-success = Benutzer <code>{ $user_id }</code> wurde in diesem Chat entsper
 cbanlist-empty = Keine gesperrten Benutzer in diesem Chat.
 cbanlist-title = <b>Chat-Sperrliste:</b>
 btn-unban-user = ❌ { $user_id } entsperren
+
+# Followed playlists, see handlers/playlists.py
+btn-playlist-watches = 🔔 Playlists
+watch-btn-on = 🔔 Playlist folgen
+watch-btn-off = 🔕 Nicht mehr folgen
+watch-btn-all = ⬇️ Alle herunterladen
+watch-on = Ich behalte sie im Auge! Sobald ein neuer Track auftaucht, schicke ich ihn hierher. Ich schaue mehrmals am Tag nach.
+watch-off = Ich folge dieser Playlist nicht mehr.
+watch-limit = Du folgst schon { $limit } Playlists, mehr geht nicht. In /settings kannst du welche entfernen
+watch-limit-free = Du folgst schon { $limit } Playlists. Sponsoren können { $sponsor } folgen. In /settings kannst du welche entfernen
+watch-expired = Dieser Knopf ist veraltet. Schick mir den Playlist-Link noch einmal.
+watch-new = 🔔 Neu in der Playlist { $title }
+watch-many = 🔔 Neue Tracks in der Playlist { $title }: { $count }. Herunterladen?
+watch-gone = Die Playlist { $title } lässt sich nicht mehr öffnen: Sie wurde gelöscht oder ist jetzt privat. Ich folge ihr nicht mehr.
+watch-nothing = Diese Tracks sind schon heruntergeladen oder nicht mehr in der Playlist.
+watch-list =
+    🔔 Playlists, denen ich folge: { $count } von { $limit }. Neue Tracks schicke ich hierher.
+
+    Tippe auf eine Playlist, um ihr nicht mehr zu folgen.
+watch-list-empty =
+    🔔 Ich folge noch keiner Playlist.
+
+    Füge mit dem Knopf unten eine hinzu: Ich lade sie nicht herunter, sondern schicke nur neue Tracks. Möglich sind bis zu { $limit }.
+watch-btn-add = ➕ Playlist hinzufügen
+# Must start with ➕, see handlers/playlists.py
+watch-add = ➕ Antworte auf diese Nachricht mit einem Playlist-Link.
+watch-added = 🔔 Ich folge der Playlist { $title }! Tracks im Moment: { $count }.
+watch-not-playlist = Das ist kein Playlist-Link. Ich kann Playlists von Spotify, Apple Music, Deezer, YouTube Music, SoundCloud folgen.

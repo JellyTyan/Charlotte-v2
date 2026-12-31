@@ -22,7 +22,7 @@ from modules.services._music_tracks import (
 spotify_router = Router(name="spotify")
 logger = logging.getLogger(__name__)
 
-SPOTIFY_REGEX = r"https?://(?:open\.spotify\.com/(?:intl-[\w-]+/)?(track|playlist|album)/([\w-]+)|spotify\.link/\w+)"
+SPOTIFY_REGEX = r"https?://(?:open\.spotify\.com/(?:intl-[\w-]+/)?(track|playlist|album|artist)/([\w-]+)|spotify\.link/\w+)"
 
 
 async def process_track(

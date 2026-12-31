@@ -165,3 +165,31 @@ cunban-success = ユーザー <code>{ $user_id }</code> のこのチャットで
 cbanlist-empty = このチャットにはブロックされている人はいないよ。
 cbanlist-title = <b>チャットのブロック一覧：</b>
 btn-unban-user = ❌ { $user_id } のブロックを解除
+
+# Followed playlists, see handlers/playlists.py
+btn-playlist-watches = 🔔 プレイリスト
+watch-btn-on = 🔔 プレイリストをフォロー
+watch-btn-off = 🔕 フォローをやめる
+watch-btn-all = ⬇️ 全部ダウンロード
+watch-on = フォローしたよ！新しい曲が増えたらここに送るね。1日に何回かチェックしてるよ。
+watch-off = このプレイリストのフォローをやめたよ。
+watch-limit = もう { $limit } 個のプレイリストをフォローしていて、これが上限だよ。/settings で減らせるよ
+watch-limit-free = もう { $limit } 個のプレイリストをフォローしているよ。スポンサーは { $sponsor } 個までOK。/settings で減らせるよ
+watch-expired = このボタンは期限切れだよ。プレイリストのリンクをもう一度送ってね。
+watch-new = 🔔 プレイリスト { $title } に新しい曲が入ったよ
+watch-many = 🔔 プレイリスト { $title } の新しい曲：{ $count } 曲。ダウンロードする？
+watch-gone = プレイリスト { $title } が開けなくなったよ。削除されたか、非公開になったみたい。フォローをやめたね。
+watch-nothing = この曲はもうダウンロード済みか、プレイリストから消えているよ。
+watch-list =
+    🔔 フォロー中のプレイリスト：{ $count } / { $limit }。新しい曲はここに送るよ。
+
+    プレイリストをタップするとフォローをやめるよ。
+watch-list-empty =
+    🔔 まだどのプレイリストもフォローしていないよ。
+
+    下のボタンで追加してね。ダウンロードはしないで、新しい曲だけ送るよ。{ $limit } 個まで選べるよ。
+watch-btn-add = ➕ プレイリストを追加
+# Must start with ➕, see handlers/playlists.py
+watch-add = ➕ このメッセージにプレイリストのリンクで返信してね。
+watch-added = 🔔 プレイリスト { $title } をフォローしたよ！今の曲数：{ $count }。
+watch-not-playlist = これはプレイリストのリンクじゃないよ。フォローできるのは Spotify, Apple Music, Deezer, YouTube Music, SoundCloud のプレイリストだよ。

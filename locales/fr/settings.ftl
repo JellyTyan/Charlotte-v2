@@ -165,3 +165,31 @@ cunban-success = La personne <code>{ $user_id }</code> est débloquée dans ce c
 cbanlist-empty = Personne n'est bloqué dans ce chat.
 cbanlist-title = <b>Personnes bloquées dans ce chat :</b>
 btn-unban-user = ❌ Débloquer { $user_id }
+
+# Followed playlists, see handlers/playlists.py
+btn-playlist-watches = 🔔 Playlists
+watch-btn-on = 🔔 Suivre la playlist
+watch-btn-off = 🔕 Ne plus suivre
+watch-btn-all = ⬇️ Tout télécharger
+watch-on = Je la suis ! Dès qu'un nouveau morceau apparaît, je l'envoie ici. Je vérifie plusieurs fois par jour.
+watch-off = Je ne suis plus cette playlist.
+watch-limit = Tu suis déjà { $limit } playlists, c'est le maximum. Tu peux en retirer dans /settings
+watch-limit-free = Tu suis déjà { $limit } playlists. Les sponsors peuvent en suivre { $sponsor }. Tu peux en retirer dans /settings
+watch-expired = Ce bouton n'est plus valable. Renvoie-moi le lien de la playlist.
+watch-new = 🔔 Du nouveau dans la playlist { $title }
+watch-many = 🔔 Nouveaux morceaux dans la playlist { $title } : { $count }. Je les télécharge ?
+watch-gone = La playlist { $title } ne s'ouvre plus : elle a été supprimée ou rendue privée. J'ai arrêté de la suivre.
+watch-nothing = Ces morceaux sont déjà téléchargés ou ne sont plus dans la playlist.
+watch-list =
+    🔔 Playlists que je suis : { $count } sur { $limit }. J'envoie les nouveaux morceaux ici.
+
+    Appuie sur une playlist pour ne plus la suivre.
+watch-list-empty =
+    🔔 Je ne suis aucune playlist pour l'instant.
+
+    Ajoutes-en une avec le bouton ci-dessous : je ne la télécharge pas, j'enverrai seulement les nouveaux morceaux. Tu peux en suivre jusqu'à { $limit }.
+watch-btn-add = ➕ Ajouter une playlist
+# Must start with ➕, see handlers/playlists.py
+watch-add = ➕ Réponds à ce message avec un lien de playlist.
+watch-added = 🔔 Je suis la playlist { $title } ! Morceaux pour l'instant : { $count }.
+watch-not-playlist = Ce n'est pas un lien de playlist. Je peux suivre les playlists de Spotify, Apple Music, Deezer, YouTube Music, SoundCloud.

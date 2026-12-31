@@ -59,6 +59,13 @@ class ServiceLinksTests(unittest.IsolatedAsyncioTestCase):
             chat.profile.blocked_services = {service}
             self.assertIsNone(await self.feed(link, chat_id=-5, settings=chat), link)
 
+    async def test_artists_only_in_private_chats(self):
+        for service, link in (('spotify', 'https://open.spotify.com/intl-de/artist/abc'), ('deezer', 'https://www.deezer.com/en/artist/27'),
+                              ('applemusic', 'https://music.apple.com/us/artist/daft-punk/5468295'), ('deezer', 'https://deezer.com/artist/27')):
+            self.assertEqual(await self.feed(link), service)
+            self.assertIsNone(await self.feed(link, chat_id=-5), link)
+            self.assertEqual(await self.feed(link.replace('artist', 'album'), chat_id=-5), service)
+
     async def test_plain_text_and_unsupported_links_are_ignored(self):
         for text in ('hello', 'https://example.com/p/abc', 'https://www.youtube.com/live/abcdefghijk'):
             self.assertIsNone(await self.feed(text))

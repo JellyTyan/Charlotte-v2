@@ -22,7 +22,7 @@ from modules.services._music_tracks import (
 deezer_router = Router(name="deezer")
 logger = logging.getLogger(__name__)
 
-DEEZER_REGEX = r"https?:\/\/(?:(?:www\.)?deezer\.com\/(?:[a-z]{2}\/)?(?:track|album|playlist)\/\d+|link\.deezer\.com\/s\/[A-Za-z0-9]+|deezer\.page\.link\/[A-Za-z0-9]+)"
+DEEZER_REGEX = r"https?:\/\/(?:(?:www\.)?deezer\.com\/(?:[a-z]{2}\/)?(?:track|album|playlist|artist)\/\d+|link\.deezer\.com\/s\/[A-Za-z0-9]+|deezer\.page\.link\/[A-Za-z0-9]+)"
 
 
 async def process_track(
@@ -57,7 +57,7 @@ async def deezer_handler(
         return
     if "deezer.page.link/" in url:
         url = (await resolve_url(http_client, url)).split("?")[0]
-    url = re.sub(r"https?://(?:www\.)?deezer\.com/(track|album|playlist)/", r"https://www.deezer.com/en/\1/", url)  # add locale core expects
+    url = re.sub(r"https?://(?:www\.)?deezer\.com/(track|album|playlist|artist)/", r"https://www.deezer.com/en/\1/", url)  # add locale core expects
     chat_id = message.chat.id
     user_id = message.from_user.id
 
