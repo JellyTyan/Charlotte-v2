@@ -6,7 +6,8 @@ copy for those who want it, a `:default` one because inline search shows only th
 Rows keep their key, title and artist: inline search and repeat requests simply get the new file.
 
 Off unless MUSIC_REFRESH=true. Lossless needs "netease_enabled" in engine.json, without it only `:default` is checked and added.
-To check everything once more, delete the Redis key `music:refresh_since`.
+To check everything once more, delete the Redis key `music:refresh_since`. SoundCloud has its own,
+`music:refresh_since:soundcloud`: its subscriber-only tracks were found by name alone until the end of December 2026.
 """
 import asyncio
 import datetime
@@ -37,6 +38,7 @@ logger = logging.getLogger(__name__)
 PLATFORMS = ("applemusic", "spotify", "deezer", "soundcloud", "ytmusic")
 LOSSLESS_PLATFORMS = ("applemusic", "spotify", "deezer")
 SINCE_KEY = "music:refresh_since"
+SOUNDCLOUD_SINCE_KEY = SINCE_KEY + ":soundcloud"
 PAUSE = 30  # s between files: ~6.7k tracks in two qualities ≈ a week, and YouTube doesn't see a burst
 REFRESH_USER = 0  # task_manager's per-user lock keeps refreshes strictly one at a time
 # The track itself is gone or can't be had (deleted, private, region-locked, only a preview left): retrying is
@@ -47,20 +49,24 @@ GONE = {ErrorCode.NOT_FOUND, ErrorCode.PRIVATE_CONTENT, ErrorCode.LOGIN_REQUIRED
 MAX_FAILS_IN_ROW = 5  # the engine / YouTube is down, not the tracks: wait instead of rushing through the queue
 
 
-async def _since() -> datetime.datetime:
+async def _since(key: str = SINCE_KEY) -> datetime.datetime:
     """When the refresh was first switched on: whatever is cached later is already checked by sound."""
     now = datetime.datetime.now(datetime.timezone.utc)
     client = redis_module.redis_client
     if not client:
         return now
-    await client.set(SINCE_KEY, now.isoformat(), nx=True)
-    return datetime.datetime.fromisoformat(await client.get(SINCE_KEY))
+    await client.set(key, now.isoformat(), nx=True)
+    return datetime.datetime.fromisoformat(await client.get(key))
 
 
-async def _next(before: int | None, since: datetime.datetime, lossless: bool = True) -> tuple[int, MediaCacheDTO, list[str]] | None:
+async def _next(
+    before: int | None, since: datetime.datetime, lossless: bool = True, soundcloud_since: datetime.datetime | None = None,
+) -> tuple[int, MediaCacheDTO, list[str]] | None:
     """Newest track below the cursor that needs work (media_id grows with inserts), and the qualities to download."""
     key, copy = MediaCache.cache_key, aliased(MediaCache)
-    old = func.coalesce(MediaCache.refreshed_at, MediaCache.created_at) < since
+    old = func.coalesce(MediaCache.refreshed_at, MediaCache.created_at) < case(
+        (MediaCache.platform == "soundcloud", soundcloud_since or since), else_=since,
+    )
     is_default, is_lossless = key.like("%:default"), key.like("%:lossless")
     no_copy = and_(
         MediaCache.platform.in_(LOSSLESS_PLATFORMS),
@@ -126,11 +132,11 @@ async def _mark(cache_key: str, note: dict | None = None, refreshed: bool = True
         await s.commit()
 
 
-async def _pass(bot: Bot, http_client: httpx.AsyncClient, since: datetime.datetime) -> None:
+async def _pass(bot: Bot, http_client: httpx.AsyncClient, since: datetime.datetime, soundcloud_since: datetime.datetime | None = None) -> None:
     """Every track once. An externally failed one stays unmarked and the cursor moves past it, so one bad track
     can't stall the queue; the next pass tries it again."""
     cursor, fails, lossless, count = None, 0, True, Counter()
-    while nxt := await _next(cursor, since, lossless):
+    while nxt := await _next(cursor, since, lossless, soundcloud_since):
         cursor, row, qualities = nxt
         for quality in qualities:
             name = f"{row.cache_key.rsplit(':', 1)[0]}:{quality} ({row.data.author} - {row.data.title})"
@@ -175,7 +181,7 @@ async def music_refresh_loop(bot: Bot) -> None:
     async with httpx.AsyncClient() as http_client:
         while True:  # new tracks get their other quality the next day
             try:
-                await _pass(bot, http_client, await _since())
+                await _pass(bot, http_client, await _since(), await _since(SOUNDCLOUD_SINCE_KEY))
             except Exception:
                 logger.exception("Music refresh: pass interrupted")
             await asyncio.sleep(86400)

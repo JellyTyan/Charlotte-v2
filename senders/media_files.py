@@ -1,7 +1,6 @@
 """Telegram file sources and temporary-file lifecycle."""
 import logging
 import os
-import re
 from pathlib import Path
 from typing import List, Optional, Union
 
@@ -15,15 +14,6 @@ from utils.media_paths import checked_media_path
 
 logger = logging.getLogger("senders.media_sender")
 _IS_LOCAL_API = Config.instance().TELEGRAM_LOCAL
-
-
-def track_filename(item: MediaContent) -> Optional[str]:
-    """"Artist - Title.flac" for people who save the track; None keeps the name on disk."""
-    name = " - ".join(part for part in (item.performer, item.title) if part)
-    name = " ".join(re.sub(r'[\\/:*?"<>|\x00-\x1f]', " ", name).split())[:120].strip(" .")
-    if item.type != MediaType.AUDIO or not item.path or not name:
-        return None
-    return name + Path(item.path).suffix
 
 
 def get_input_media(
@@ -50,7 +40,7 @@ def get_input_media(
                 message=f"File not found on disk: {abs_path}",
                 is_logged=True,
             )
-        return types.FSInputFile(abs_path, filename=track_filename(item))
+        return types.FSInputFile(abs_path)
 
     if item.content and item.filename:
         return types.BufferedInputFile(item.content, item.filename)

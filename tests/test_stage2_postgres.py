@@ -91,6 +91,8 @@ class PostgreSQLConcurrencyTests(unittest.IsolatedAsyncioTestCase):
             for key in ('A:default', 'B:default', 'B:lossless', 'SC_1:default'):
                 await music_refresh._mark(key)
             self.assertEqual(await queue(), [('NEW:default', ['lossless']), ('A:default', ['lossless'])])
+            again = await queue(soundcloud_since=datetime.datetime.now(datetime.timezone.utc))
+            self.assertEqual(again, [('NEW:default', ['lossless']), ('SC_1:default', ['default']), ('A:default', ['lossless'])])
             await music_refresh._mark('A:default', {'no_lossless': "it's \"gone\""}, refreshed=False)
             await put('NEW:lossless')
             self.assertEqual(await queue(), [])
